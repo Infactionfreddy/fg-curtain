@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 – 2026-12-01
+
+- **Sicherheit:** `?wc-api=` öffnet Seiten nur noch, wenn WooCommerce aktiv ist (WooCommerce beendet solche Anfragen selbst). Ohne WooCommerce war damit jede Seite trotz Sperre erreichbar – betrifft alle Versionen ab 1.0.0.
+- **Sicherheit:** Store-API-Erkennung ohne Groß-/Kleinschreibung (wie WordPress-Routen) und über die tatsächlich aufgelöste Route – auch `rest_route`/`wc-ajax` per POST.
+- **Sicherheit:** „Kaufbar“ hängt nur noch am Besucher (Rolle, Vorschau-Link, IP), nicht am Pfad – über `admin-ajax.php` oder Webhook-Ausnahmen ließ sich sonst trotz geschlossenem Shop etwas in den Warenkorb legen.
+
 ## 1.2.0 – 2026-12-01
 
 - **Bereich „Nur Shop“ vollständig:** Auch WooCommerce-Store-API (`/wp-json/wc/store/…`: Warenkorb, Kasse, Produktdaten für Blöcke) und `?wc-ajax=…` sind für gesperrte Besucher zu. Vorher konnte man bei gesperrten Shop-Seiten über die Schnittstelle weiter bestellen.

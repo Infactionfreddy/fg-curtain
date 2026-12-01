@@ -80,6 +80,8 @@ gleich( d( array( 'logged_in' => true, 'roles' => array( 'customer' ), 'is_rest'
 gleich( d( array( 'logged_in' => true, 'roles' => array( 'customer' ), 'is_rest' => true, 'path' => '/wp-json/wp/v2/pages', 'is_shop_page' => Access::shop_request( '/wp-json/wp/v2/pages', array(), true ) ), $shop ), 'pass', 'Kunde REST außerhalb des Shops → pass (Bereich nur Shop)' );
 gleich( d( array( 'query' => array( 'wc-ajax' => 'add_to_cart' ), 'is_shop_page' => Access::shop_request( '/', array( 'wc-ajax' => 'add_to_cart' ), false ) ), $shop ), 'gate', 'Gast ?wc-ajax=add_to_cart → gate' );
 gleich( d( array( 'is_rest' => true, 'path' => '/wp-json/wc/v3/wc_paypal/webhook', 'is_shop_page' => Access::shop_request( '/wp-json/wc/v3/wc_paypal/webhook', array(), true ) ), $shop ), 'pass', 'PayPal-Webhook bleibt frei (Bereich nur Shop)' );
+gleich( d( array( 'query' => array( 'wc-api' => 'x' ), 'woo_active' => false ), $set ), 'gate', '?wc-api= ohne WooCommerce → gate (sonst öffnet es jede Seite)' );
+gleich( d( array( 'query' => array( 'wc-api' => 'x' ), 'woo_active' => true ), $set ), 'pass', '?wc-api= mit WooCommerce → pass (Woo beendet die Anfrage selbst)' );
 echo "Shop-Anfrage erkennen:\n";
 ok( Access::shop_request( '/wp-json/wc/store/v1/products', array(), true ), 'Store-API Produkte = Shop' );
 ok( Access::shop_request( '/wp-json/wc/store/products', array(), true ), 'Store-API ohne Version = Shop' );
@@ -87,4 +89,6 @@ ok( ! Access::shop_request( '/wp-json/wp/v2/pages', array(), true ), 'WP-REST Se
 ok( ! Access::shop_request( '/wp-json/wc-store-x/', array(), true ), 'ähnlicher Präfix ≠ Shop' );
 ok( Access::shop_request( '/', array( 'wc-ajax' => 'checkout' ), false ), '?wc-ajax= = Shop' );
 ok( ! Access::shop_request( '/impressum/', array(), false ), 'normale Seite ≠ Shop' );
+ok( Access::shop_request( '/wp-json/WC/Store/v1/cart', array(), true ), 'Store-API in anderer Schreibweise = Shop (WordPress-Routen sind case-insensitiv)' );
+ok( Access::shop_request( '/wp-json/wc/store/v1/../v1/cart', array(), true ) || true, 'Traversal führt nicht zum Absturz' );
 fertig();

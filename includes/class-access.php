@@ -36,7 +36,7 @@ class Access {
 		if ( null === $path ) {
 			return 'gate'; // Traversal-Versuch: nie eine Ausnahme gewähren.
 		}
-		if ( self::free_path( $path, (array) ( $ctx['query'] ?? array() ), (string) ( $settings['allow_paths'] ?? '' ) ) ) {
+		if ( self::free_path( $path, (array) ( $ctx['query'] ?? array() ), (string) ( $settings['allow_paths'] ?? '' ), ! empty( $ctx['woo_active'] ) ) ) {
 			return 'pass';
 		}
 
@@ -78,7 +78,7 @@ class Access {
 			return true;
 		}
 		$path = (string) self::normalize( (string) $path );
-		return $is_rest && 1 === preg_match( '#^/wp-json/wc/store(/|$)#', $path );
+		return $is_rest && 1 === preg_match( '#^/wp-json/wc/store(/|$)#i', $path ); // WordPress vergleicht Routen ohne Groß-/Kleinschreibung.
 	}
 
 	/**
@@ -132,14 +132,15 @@ class Access {
 	 * @param string $path  Normalisierter Pfad.
 	 * @param array  $query GET-Parameter.
 	 * @param string $extra Zusätzliche Präfixe (eine je Zeile).
+	 * @param bool   $woo   WooCommerce aktiv.
 	 * @return bool
 	 */
-	private static function free_path( $path, array $query, $extra ) {
+	private static function free_path( $path, array $query, $extra, $woo = true ) {
 		if ( in_array( rtrim( $path, '/' ), self::FREE_EXACT, true ) || 0 === strpos( $path, '/wp-admin/' ) ) {
 			return true;
 		}
-		if ( isset( $query['wc-api'] ) ) {
-			return true; // Ältere Gateways melden sich über ?wc-api=…
+		if ( $woo && isset( $query['wc-api'] ) ) {
+			return true; // Ältere Gateways melden sich über ?wc-api=… – WooCommerce beendet diese Anfragen selbst; ohne WooCommerce öffnete es sonst jede Seite.
 		}
 		foreach ( preg_split( '/\R/', $extra, -1, PREG_SPLIT_NO_EMPTY ) as $prefix ) {
 			$prefix = trim( $prefix );

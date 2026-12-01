@@ -169,8 +169,12 @@ class Gate {
 			if ( 'off' === $mode ) {
 				$closed = false;
 			} else {
+				// Nur wer fragt, zählt (Rolle, Vorschau-Link, IP) – nicht der Pfad: freie Pfade wie admin-ajax.php oder
+				// Webhook-Ausnahmen dürfen das Kaufen nicht öffnen.
 				$s['mode']           = $mode;
-				$ctx                 = $this->context( defined( 'REST_REQUEST' ) && REST_REQUEST, false );
+				$ctx                 = $this->context( false, false );
+				$ctx['path']         = '/fgc-kauf';
+				$ctx['query']        = array();
 				$ctx['is_shop_page'] = true;
 				$closed              = 'gate' === Access::decide( $ctx, $s );
 			}
@@ -193,11 +197,18 @@ class Gate {
 		if ( '' !== $home && 0 === strpos( $path, $home . '/' ) ) {
 			$path = substr( $path, strlen( $home ) ); // WordPress in einem Unterordner.
 		}
-		if ( $is_rest && isset( $_GET['rest_route'] ) ) {
-			$path = '/wp-json' . '/' . ltrim( (string) wp_unslash( $_GET['rest_route'] ), '/' );
+		// Die Route so, wie WordPress sie auflöst (Permalink, ?rest_route= oder per POST) – nicht aus der URL nachgebaut.
+		$qv    = isset( $GLOBALS['wp'] ) && is_object( $GLOBALS['wp'] ) ? (array) $GLOBALS['wp']->query_vars : array();
+		$route = $qv['rest_route'] ?? ( $_REQUEST['rest_route'] ?? null );
+		if ( $is_rest && null !== $route ) {
+			$path = '/wp-json/' . ltrim( (string) wp_unslash( $route ), '/' );
 		}
 		$user  = wp_get_current_user();
 		$query = (array) wp_unslash( $_GET );
+		$wcajx = $qv['wc-ajax'] ?? ( $_REQUEST['wc-ajax'] ?? null ); // WooCommerce liest wc-ajax auch aus POST.
+		if ( null !== $wcajx ) {
+			$query['wc-ajax'] = (string) wp_unslash( $wcajx );
+		}
 		$shop  = $detect_shop && ( Access::shop_request( $path, $query, $is_rest )
 			|| ( function_exists( 'is_woocommerce' ) && ! $is_rest && ( is_woocommerce() || is_cart() || is_checkout() || is_account_page() ) ) );
 		/**

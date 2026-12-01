@@ -112,6 +112,14 @@ try {
 		await get(c, '/?add-to-cart=' + pid);
 		const ck = (await c.cookies()).map((x) => x.name);
 		check(pid !== '0' && !ck.includes('woocommerce_items_in_cart'), '?add-to-cart= legt nichts in den Warenkorb', `id ${pid} ${ck.join(',')}`);
+		// 1.2.1: freie Pfade und andere Schreibweisen öffnen das Kaufen nicht.
+		const c2 = await ctx();
+		await c2.request.post(BASE + '/wp-admin/admin-ajax.php', { form: { action: 'woocommerce_add_to_cart', product_id: pid, quantity: '1' }, failOnStatusCode: false });
+		check(!(await c2.cookies()).some((x) => x.name === 'woocommerce_items_in_cart'), 'admin-ajax add_to_cart legt nichts in den Warenkorb');
+		const rr = await c2.request.post(BASE + '/', { form: { rest_route: '/wc/store/v1/cart' }, failOnStatusCode: false });
+		check(rr.status() === 403, 'POST rest_route=/wc/store/… → 403', rr.status());
+		const rc = await c2.request.get(BASE + '/wp-json/WC/Store/v1/cart', { failOnStatusCode: false });
+		check(rc.status() === 403 || rc.status() === 404, 'Store-API in anderer Schreibweise gesperrt', rc.status());
 	}
 
 	console.log('Nur Shop ohne WooCommerce:');

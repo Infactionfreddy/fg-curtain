@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       FG Curtain – Wartung & Coming soon
  * Description:       Wartungsmodus, Coming soon und Shop-Eröffnung als theme-unabhängige Sperrseite – aus importierbaren Template-Paketen, deren Inhalte die Redaktion ohne HTML pflegt.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            FG Production
@@ -20,7 +20,7 @@ if ( defined( 'FGC_VERSION' ) ) {
 	return;
 }
 
-define( 'FGC_VERSION', '1.2.0' );
+define( 'FGC_VERSION', '1.2.1' );
 define( 'FGC_FILE', __FILE__ );
 define( 'FGC_DIR', __DIR__ . '/' );
 define( 'FGC_URL', plugin_dir_url( __FILE__ ) );

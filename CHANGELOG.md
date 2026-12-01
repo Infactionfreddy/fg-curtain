@@ -1,0 +1,13 @@
+# Changelog
+
+## 1.0.0 – 2026-12-01
+
+Erste Version.
+
+- Drei Modi: **Wartung** (HTTP 503 + Retry-After), **Coming soon** und **Neuer Shop** (200 + noindex) – für die ganze Website oder nur den WooCommerce-Shop.
+- Zeitsteuerung mit Start und Ende; am Ende schaltet sich die Sperre selbst ab. Seiten-Cache bekannter Plugins wird bei jeder Zustandsänderung geleert.
+- Immer erreichbar: Login, Admin, Cron, REST für Angemeldete, Zahlungs-Webhooks (PayPal, Stripe, WooPayments). Durchlass für einstellbare Rollen, per Vorschau-Link oder IP-Liste; Administratoren immer.
+- Template-Pakete (ZIP mit `template.json` + `index.html`): Felder für die Redaktion (Text, Datum, Bild, Farbe, Link, Schalter, Auswahl, Zahl …), typgerechte Maskierung aller Platzhalter, Export/Import zwischen Websites inkl. Inhalten und Bildern.
+- Mitgeliefert: Wartung (Fortschrittsbalken, Countdown bis Ende), Coming soon und Neuer Shop (Countdown, Vorschau-Kacheln), hell/dunkel, ohne externe Ressourcen.
+- Verwaltung „Vorhang“: Status, Inhalte mit Live-Vorschau (eigenes Recht `fgc_edit_content` für die Redaktion), Templates, Zugang, Protokoll.
+- Signierte Updates über GitHub-Releases (Ed25519).

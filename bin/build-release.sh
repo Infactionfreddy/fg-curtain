@@ -8,7 +8,7 @@ rm -rf dist && mkdir -p dist
 # Scorecard liest) beachtet export-ignore und verlöre sonst .github/ und SECURITY.md.
 git archive --format=zip --prefix=fg-curtain/ -o "dist/fg-curtain-$V.zip" HEAD -- . \
 	':!.github' ':!tests' ':!bin' ':!.gitattributes' ':!.gitignore' ':!.semgrepignore' \
-	':!docs' ':!package.json' ':!package-lock.json' ':!README.md'
+	':!docs' ':!CHANGELOG.md' ':!package.json' ':!package-lock.json' ':!README.md'
 php -r '
 $raw = preg_replace( "/\\s+/", "", (string) getenv( "FGC_SIGNING_KEY" ) ); // Zeilenumbrüche/Leerzeichen aus dem Kopieren entfernen.
 $key = base64_decode( $raw, true );

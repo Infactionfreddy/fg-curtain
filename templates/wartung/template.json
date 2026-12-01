@@ -1,0 +1,78 @@
+{
+  "id": "wartung",
+  "name": "Wartungsarbeiten",
+  "version": "1.0.0",
+  "author": "FG Production",
+  "modes": [
+    "maintenance"
+  ],
+  "fields": [
+    {
+      "key": "titel",
+      "type": "text",
+      "label": "Überschrift",
+      "default": "Wir sind gleich zurück"
+    },
+    {
+      "key": "text",
+      "type": "textarea",
+      "label": "Text",
+      "default": "Wir arbeiten gerade an der Website. Schau in Kürze wieder vorbei – danke für deine Geduld!"
+    },
+    {
+      "key": "logo",
+      "type": "image",
+      "label": "Logo"
+    },
+    {
+      "key": "hintergrund",
+      "type": "image",
+      "label": "Hintergrundbild (optional)"
+    },
+    {
+      "key": "farbe",
+      "type": "color",
+      "label": "Akzentfarbe",
+      "default": "#1d4ed8"
+    },
+    {
+      "key": "button_text",
+      "type": "text",
+      "label": "Button-Text",
+      "default": "Mehr erfahren"
+    },
+    {
+      "key": "button",
+      "type": "url",
+      "label": "Button-Link (leer = kein Button)"
+    },
+    {
+      "key": "kontakt",
+      "type": "email",
+      "label": "Kontakt-E-Mail (optional)"
+    },
+    {
+      "key": "social",
+      "type": "toggle",
+      "label": "Social-Links zeigen"
+    },
+    {
+      "key": "instagram",
+      "type": "url",
+      "label": "Instagram-Link"
+    },
+    {
+      "key": "facebook",
+      "type": "url",
+      "label": "Facebook-Link"
+    },
+    {
+      "key": "fortschritt",
+      "type": "number",
+      "label": "Fortschritt in % (0 = ausblenden)",
+      "min": 0,
+      "max": 100,
+      "default": 0
+    }
+  ]
+}

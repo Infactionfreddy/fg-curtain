@@ -1,0 +1,58 @@
+/* FG Curtain – Sperrseite. Farben über --akzent (Feld „Akzentfarbe“), hell/dunkel nach Systemeinstellung, nur Systemschriften. */
+:root {
+	--hg: #f5f5f4; --karte: #ffffff; --text: #18181b; --leise: #52525b; --linie: #e4e4e7;
+	color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+	:root { --hg: #0c0c0d; --karte: #18181b; --text: #f4f4f5; --leise: #a1a1aa; --linie: #2e2e33; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+	min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+	padding: 32px 16px; background: var(--hg); color: var(--text);
+	font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.hintergrund { position: fixed; inset: 0; z-index: -1; background: center / cover no-repeat; }
+.hintergrund::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .55); }
+.mit-bild footer, .mit-bild footer a { color: #e4e4e7; }
+.karte {
+	width: 100%; max-width: 640px; padding: 40px 32px; border-radius: 16px; text-align: center;
+	background: var(--karte); border: 1px solid var(--linie); box-shadow: 0 10px 40px rgba(0, 0, 0, .08);
+}
+.logo { max-width: 180px; max-height: 90px; width: auto; height: auto; margin: 0 auto 24px; display: block; }
+.kicker { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--akzent); }
+h1 { margin: 0 0 16px; font-size: clamp(28px, 6vw, 44px); line-height: 1.1; letter-spacing: -.01em; }
+.text { margin: 0 auto 24px; max-width: 52ch; color: var(--leise); }
+.countdown { display: flex; justify-content: center; gap: 12px; margin: 8px 0 8px; }
+.countdown div { min-width: 72px; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--linie); }
+.countdown span { display: block; font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--akzent); }
+.countdown small { font-size: 12px; color: var(--leise); text-transform: uppercase; letter-spacing: .08em; }
+.countdown-info { margin: 8px 0 24px; font-size: 14px; color: var(--leise); }
+.fortschritt { position: relative; height: 12px; margin: 8px 0 40px; border-radius: 999px; background: var(--linie); }
+.fortschritt div { height: 100%; border-radius: 999px; background: var(--akzent); }
+.fortschritt span { position: absolute; top: 18px; right: 0; font-size: 13px; font-weight: 700; color: var(--leise); }
+.knopf {
+	display: inline-block; margin: 8px 0 16px; padding: 14px 28px; border-radius: 999px; font-weight: 700; text-decoration: none;
+	background: var(--akzent); color: #fff;
+}
+.knopf:focus-visible, a:focus-visible { outline: 3px solid var(--akzent); outline-offset: 3px; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 12px; margin: 16px 0; }
+.kacheln:empty { display: none; }
+.kachel { margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--linie); }
+.kachel img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.kachel figcaption { padding: 8px 10px; font-size: 14px; font-weight: 600; }
+.kontakt { margin: 8px 0 0; font-size: 14px; color: var(--leise); }
+.kontakt a, footer a { color: inherit; }
+.social { display: flex; justify-content: center; gap: 16px; margin-top: 16px; font-size: 14px; }
+.social a { color: var(--text); font-weight: 600; }
+footer { font-size: 13px; color: var(--leise); }
+@media (max-width: 480px) {
+	.karte { padding: 28px 18px; }
+	.countdown { gap: 6px; }
+	.countdown div { min-width: 0; flex: 1; padding: 10px 4px; }
+	.countdown span { font-size: 24px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	.fortschritt div { transition: width .6s ease; }
+}

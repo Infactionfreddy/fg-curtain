@@ -1,0 +1,106 @@
+{
+  "id": "neuer-shop",
+  "name": "Neuer Shop",
+  "version": "1.0.0",
+  "author": "FG Production",
+  "modes": [
+    "new_shop",
+    "coming_soon"
+  ],
+  "fields": [
+    {
+      "key": "titel",
+      "type": "text",
+      "label": "Überschrift",
+      "default": "Unser neuer Shop öffnet bald"
+    },
+    {
+      "key": "text",
+      "type": "textarea",
+      "label": "Text",
+      "default": "Neue Kollektion, neue Lieblingsstücke – wir öffnen in Kürze die Türen."
+    },
+    {
+      "key": "logo",
+      "type": "image",
+      "label": "Logo"
+    },
+    {
+      "key": "hintergrund",
+      "type": "image",
+      "label": "Hintergrundbild (optional)"
+    },
+    {
+      "key": "farbe",
+      "type": "color",
+      "label": "Akzentfarbe",
+      "default": "#D60000"
+    },
+    {
+      "key": "button_text",
+      "type": "text",
+      "label": "Button-Text",
+      "default": "Mehr erfahren"
+    },
+    {
+      "key": "button",
+      "type": "url",
+      "label": "Button-Link (leer = kein Button)"
+    },
+    {
+      "key": "kontakt",
+      "type": "email",
+      "label": "Kontakt-E-Mail (optional)"
+    },
+    {
+      "key": "social",
+      "type": "toggle",
+      "label": "Social-Links zeigen"
+    },
+    {
+      "key": "instagram",
+      "type": "url",
+      "label": "Instagram-Link"
+    },
+    {
+      "key": "facebook",
+      "type": "url",
+      "label": "Facebook-Link"
+    },
+    {
+      "key": "start",
+      "type": "datetime",
+      "label": "Eröffnung (Countdown)"
+    },
+    {
+      "key": "teaser1_bild",
+      "type": "image",
+      "label": "Vorschau 1: Bild"
+    },
+    {
+      "key": "teaser1_text",
+      "type": "text",
+      "label": "Vorschau 1: Text"
+    },
+    {
+      "key": "teaser2_bild",
+      "type": "image",
+      "label": "Vorschau 2: Bild"
+    },
+    {
+      "key": "teaser2_text",
+      "type": "text",
+      "label": "Vorschau 2: Text"
+    },
+    {
+      "key": "teaser3_bild",
+      "type": "image",
+      "label": "Vorschau 3: Bild"
+    },
+    {
+      "key": "teaser3_text",
+      "type": "text",
+      "label": "Vorschau 3: Text"
+    }
+  ]
+}

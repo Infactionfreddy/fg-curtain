@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex, nofollow">
+	<title>{{titel}} – {{site_name}}</title>
+	<link rel="stylesheet" href="{{asset:style.css}}">
+	<style>:root{--akzent:{{farbe}};}</style>
+</head>
+<body class="modus-{{mode}}{{#hintergrund}} mit-bild{{/hintergrund}}">
+	{{#hintergrund}}<div class="hintergrund" style="background-image:url('{{hintergrund}}')"></div>{{/hintergrund}}
+	<main class="karte">
+		{{#logo}}<img class="logo" src="{{logo}}" alt="{{site_name}}">{{/logo}}
+		<p class="kicker">Coming soon</p>
+		<h1>{{titel}}</h1>
+		{{#text}}<p class="text">{{text}}</p>{{/text}}
+				<div class="countdown" data-countdown="start" aria-hidden="true" hidden>
+			<div><span data-t="tage">0</span><small>Tage</small></div>
+			<div><span data-t="std">00</span><small>Std.</small></div>
+			<div><span data-t="min">00</span><small>Min.</small></div>
+			<div><span data-t="sek">00</span><small>Sek.</small></div>
+		</div>
+		<p class="countdown-info" data-countdown-info data-label="Eröffnung am" aria-live="polite" hidden></p>
+		{{#button}}<a class="knopf" href="{{button}}">{{button_text}}</a>{{/button}}
+		{{#kontakt}}<p class="kontakt">Fragen? <a href="mailto:{{kontakt}}">{{kontakt}}</a></p>{{/kontakt}}
+		{{#social}}<nav class="social" aria-label="Soziale Netzwerke">{{#instagram}}<a href="{{instagram}}" rel="noopener">Instagram</a>{{/instagram}}{{#facebook}}<a href="{{facebook}}" rel="noopener">Facebook</a>{{/facebook}}</nav>{{/social}}
+	</main>
+	<footer>© {{year}} {{site_name}} · <a href="{{login_url}}" rel="nofollow">Anmelden</a></footer>
+	<script src="{{asset:script.js}}" defer></script>
+</body>
+</html>

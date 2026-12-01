@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  php:
+    name: PHP ${{ matrix.php }} · Syntax & Unit-Tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: zip, sodium
+          coverage: none
+      - name: Syntax (php -l)
+        run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Unit-Tests
+        run: for t in tests/unit/test-*.php; do echo "::group::$t"; php "$t" || exit 1; echo "::endgroup::"; done
+  js:
+    name: JavaScript-Syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: for f in assets/js/*.js templates/*/script.js; do if [ -f "$f" ]; then node --check "$f" || exit 1; fi; done

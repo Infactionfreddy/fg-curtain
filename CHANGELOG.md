@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 – 2026-12-01
+
+- **Fehler behoben:** Hochgeladene Templates wurden auf vielen Shared-Hostern ohne Gestaltung angezeigt – die Schutzdatei `.htaccess` im Template-Ordner enthielt `Options -Indexes -ExecCGI`, was dort nicht erlaubt ist (Server antwortet für den ganzen Ordner mit 500). Die Zeile entfällt (Ordnerlisten verhindert weiter die `index.php` je Ordner, Skriptdateien bleiben gesperrt). Vorhandene Template-Ordner werden beim ersten Laden nach dem Update automatisch repariert.
+
 ## 1.2.1 – 2026-12-01
 
 - **Sicherheit:** `?wc-api=` öffnet Seiten nur noch, wenn WooCommerce aktiv ist (WooCommerce beendet solche Anfragen selbst). Ohne WooCommerce war damit jede Seite trotz Sperre erreichbar – betrifft alle Versionen ab 1.0.0.

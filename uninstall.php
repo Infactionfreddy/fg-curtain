@@ -9,6 +9,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 delete_option( 'fgc_settings' );
 delete_option( 'fgc_log' );
+delete_option( 'fgc_schutz' );
 foreach ( array( 'administrator', 'editor', 'shop_manager' ) as $name ) {
 	$role = get_role( $name );
 	if ( $role ) {

@@ -17,6 +17,12 @@ defined( 'ABSPATH' ) || exit;
  */
 class Package {
 
+	/**
+	 * Schutz für Template-Ordner: Skriptdateien nie ausführen/ausliefern. Bewusst ohne „Options“ – viele Hoster erlauben
+	 * das in .htaccess nicht und antworten dann für den ganzen Ordner mit 500. Ordnerlisten verhindert die index.php je Ordner.
+	 */
+	const HTACCESS = "<FilesMatch \"\\.(php\\d?|phtml|phar|pl|py|cgi|sh)$\">\n  Require all denied\n</FilesMatch>\n";
+
 	const EXTENSIONS = array( 'html', 'css', 'js', 'json', 'txt', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'ico', 'woff', 'woff2', 'mp4', 'webm' );
 	const MAX_FILES  = 300;
 	const MAX_BYTES  = 15728640; // 15 MB entpackt.
@@ -245,7 +251,24 @@ class Package {
 		foreach ( $dirs as $d ) {
 			file_put_contents( "$d/index.php", "<?php // Stille.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
-		file_put_contents( "$dir/.htaccess", "<FilesMatch \"\\.(php\\d?|phtml|phar|pl|py|cgi|sh)$\">\n  Require all denied\n</FilesMatch>\nOptions -Indexes -ExecCGI\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		file_put_contents( "$dir/.htaccess", self::HTACCESS ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	}
+
+	/**
+	 * Schutzdatei in allen vorhandenen Template-Ordnern erneuern (Update von ≤ 1.2.1: dort stand noch „Options“).
+	 *
+	 * @param string $root Hochlade-Ordner der Templates.
+	 * @return int Anzahl erneuerter Ordner.
+	 */
+	public static function refresh_protection( $root ) {
+		$n = 0;
+		foreach ( (array) glob( rtrim( (string) $root, '/' ) . '/*/.htaccess' ) as $f ) {
+			if ( is_string( $f ) && self::HTACCESS !== (string) file_get_contents( $f ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+				file_put_contents( $f, self::HTACCESS ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$n++;
+			}
+		}
+		return $n;
 	}
 
 	/**

@@ -43,6 +43,17 @@ class Plugin {
 	 * Hooks registrieren.
 	 */
 	public function boot() {
+		// 1.2.2: Schutzdateien hochgeladener Templates einmalig erneuern (bis 1.2.1 stand dort „Options“ → 500 bei vielen Hostern).
+		add_action(
+			'init',
+			static function () {
+				if ( '2' !== get_option( 'fgc_schutz' ) ) {
+					Package::refresh_protection( Templates::upload_root() );
+					update_option( 'fgc_schutz', '2', true );
+				}
+			},
+			5
+		);
 		foreach ( array( 'Gate', 'Admin', 'Updater' ) as $component ) {
 			$class = __NAMESPACE__ . '\\' . $component;
 			if ( class_exists( $class ) ) {

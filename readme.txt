@@ -4,12 +4,15 @@ Tags: maintenance, coming soon, woocommerce, countdown, wartungsmodus
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 
 Wartungsmodus, Coming soon und Shop-Eröffnung als theme-unabhängige Sperrseite aus importierbaren Template-Paketen.
 
 == Changelog ==
+
+= 1.2.2 =
+* Fehler behoben: Template-Ordner lieferten auf vielen Hostern 500 (Options in .htaccess); vorhandene Ordner werden repariert.
 
 = 1.2.1 =
 * Sicherheit: wc-api-Ausnahme nur mit WooCommerce, Store-API-Erkennung robust (Schreibweise, POST), Kaufbar nur nach Besucher.

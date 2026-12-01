@@ -74,6 +74,12 @@ $root = "$tmp/uploads";
 $i    = Package::install( "$tmp/l.zip", $root );
 ok( $i['ok'] && is_file( "$root/mein-template/index.html" ) && is_file( "$root/mein-template/img/bg.webp" ), 'Dateien entpackt (Präfix entfernt)' );
 ok( is_file( "$root/mein-template/.htaccess" ) && is_file( "$root/mein-template/index.php" ), '.htaccess + index.php angelegt' );
+$ht = (string) @file_get_contents( "$root/mein-template/.htaccess" );
+ok( false === stripos( $ht, 'Options' ), '.htaccess ohne Options (viele Hoster antworten sonst für den ganzen Ordner mit 500)' );
+ok( false !== strpos( $ht, 'Require all denied' ) && false !== strpos( $ht, 'php' ), '.htaccess sperrt Skriptdateien weiter' );
+file_put_contents( "$root/mein-template/.htaccess", "<FilesMatch \"\\.(php)$\">\n  Require all denied\n</FilesMatch>\nOptions -Indexes -ExecCGI\n" ); // Stand ≤ 1.2.1
+gleich( Package::refresh_protection( $root ), 1, 'Schutz in vorhandenen Template-Ordnern erneuert (1 Ordner)' );
+ok( false === stripos( (string) file_get_contents( "$root/mein-template/.htaccess" ), 'Options' ), 'alte Options-Zeile entfernt' );
 ok( ! file_exists( "$root/mein-template/.DS_Store" ) && ! is_dir( "$root/__MACOSX" ), 'Mac-Reste nicht entpackt' );
 ok( ! Package::install( "$tmp/b.zip", $root )['ok'] && ! file_exists( "$root/mein-template/evil.php" ), 'ungültiges Paket entpackt nichts' );
 file_put_contents( "$root/mein-template/alt.txt", 'alt' );

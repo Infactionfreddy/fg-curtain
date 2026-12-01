@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 – 2026-12-01
+
+- Templates 1.1.0: optionales Feld „Logo für dunklen Modus“ (dunkle Logos waren im Dunkelmodus kaum sichtbar).
+- Frische Testinstanz `tests/e2e/frisch` (Docker) für Import/Export zwischen Websites; E2E-Prüfungen unabhängig von gespeicherten Inhalten.
+
 ## 1.0.0 – 2026-12-01
 
 Erste Version.

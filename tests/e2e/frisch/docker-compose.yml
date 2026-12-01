@@ -1,0 +1,22 @@
+# Frische WordPress-Instanz (ohne WooCommerce) zum Testen von Import/Export und als zweite Zielseite.
+#   docker compose -f tests/e2e/frisch/docker-compose.yml up -d
+#   docker compose -f tests/e2e/frisch/docker-compose.yml run --rm -T cli wp core install --url=http://localhost:8089 …
+name: fgc-frisch
+services:
+  db:
+    image: mariadb:10.11
+    environment: { MARIADB_ROOT_PASSWORD: frisch, MARIADB_DATABASE: wp }
+    healthcheck: { test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"], interval: 5s, retries: 30 }
+  wp:
+    image: wordpress:php8.3-apache
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:8089:80"]
+    environment: { WORDPRESS_DB_HOST: db, WORDPRESS_DB_USER: root, WORDPRESS_DB_PASSWORD: frisch, WORDPRESS_DB_NAME: wp, WORDPRESS_DEBUG: 1 }
+    volumes: [core:/var/www/html, ../../..:/var/www/html/wp-content/plugins/fg-curtain:ro]
+  cli:
+    image: wordpress:cli-php8.3
+    profiles: ["cli"]
+    user: "33:33"
+    environment: { WORDPRESS_DB_HOST: db, WORDPRESS_DB_USER: root, WORDPRESS_DB_PASSWORD: frisch, WORDPRESS_DB_NAME: wp }
+    volumes: [core:/var/www/html, ../../..:/var/www/html/wp-content/plugins/fg-curtain:ro]
+volumes: { core: {} }

@@ -87,16 +87,16 @@ try {
 
 	console.log('Neuer Shop, nur Shop:');
 	setS({ mode: 'new_shop', template: 'neuer-shop', scope: 'shop' });
-	r = await get(await ctx(), '/'); check(r.status === 200 && h1(r.body) !== 'Unser neuer Shop öffnet bald', 'Startseite normal', h1(r.body));
+	r = await get(await ctx(), '/'); check(r.status === 200 && !r.body.includes('class="kicker">Neuer Shop<'), 'Startseite normal', h1(r.body));
 	r = await get(await ctx(), '/shop/');
-	check(r.status === 200 && h1(r.body) === 'Unser neuer Shop öffnet bald', 'Shop → Neuer-Shop-Seite', `${r.status} ${h1(r.body)}`);
+	check(r.status === 200 && r.body.includes('class="kicker">Neuer Shop<'), 'Shop → Neuer-Shop-Seite', `${r.status} ${h1(r.body)}`);
 	check((r.headers['x-robots-tag'] || '').includes('noindex'), 'noindex gesetzt');
 
 	console.log('Nur Shop ohne WooCommerce:');
 	wp('plugin deactivate woocommerce');
 	try {
 		r = await get(await ctx(), '/'); check(r.status === 200, 'Startseite normal', r.status);
-		r = await get(await ctx(), '/shop/'); check(!r.body.includes('Unser neuer Shop öffnet bald'), '/shop/ nicht gesperrt', r.status);
+		r = await get(await ctx(), '/shop/'); check(!r.body.includes('class="kicker">Neuer Shop<'), '/shop/ nicht gesperrt', r.status);
 		await ap.goto(BASE + '/wp-admin/admin.php?page=fg-curtain&tab=status');
 		check((await ap.content()).includes('WooCommerce ist nicht aktiv'), 'Admin-Hinweis ohne WooCommerce');
 	} finally { wp('plugin activate woocommerce'); }
@@ -144,7 +144,7 @@ try {
 	check(php('echo is_dir(FGCurtain\\Templates::upload_root() . "/e2e-test") ? "ja" : "nein";') === 'nein', 'nichts entpackt');
 	await ap.setInputFiles('input[name=paket]', path.join(tmp, 'gut.zip'));
 	await Promise.all([ap.waitForNavigation(), ap.click('input[type=submit][value=Hochladen]')]);
-	check((await ap.content()).includes('Template „E2E-Test“ 1.0.0 installiert'), 'gültiges Paket installiert');
+	check(/Template „E2E-Test“ [\d.]+ installiert/.test(await ap.content()), 'gültiges Paket installiert');
 	r = await get(await ctx(), '/wp-content/uploads/fg-curtain/e2e-test/style.css'); check(r.status === 200, 'Template-Assets erreichbar', r.status);
 	php('FGCurtain\\Templates::delete("e2e-test");');
 	fs.rmSync(tmp, { recursive: true, force: true });

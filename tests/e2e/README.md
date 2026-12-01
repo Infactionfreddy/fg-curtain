@@ -17,3 +17,8 @@ Geprüft (37 Prüfungen): Wartung 503 + Retry-After + nicht cachebar · Login/RE
 Kunde sieht Sperrseite · Vorschau-Link inkl. Schlüsselwechsel · IP-Liste · „nur Shop“ mit und ohne WooCommerce · geplantes Ende
 schaltet selbst ab (Cache-Zustand + Protokoll) · Redaktion: nur Inhalte, maskierte Ausgabe, kein Moduswechsel · Upload mit PHP
 abgelehnt, gültiges Paket installiert · keine PHP-Meldungen aus fg-curtain.
+
+## Zweite Instanz (Import/Export)
+
+`tests/e2e/frisch/docker-compose.yml` startet ein leeres WordPress (ohne WooCommerce) auf Port 8089 mit diesem Plugin;
+`tests/e2e/frisch/wp …` ist WP-CLI dafür. Abnahme 01.12.: „Export mit Inhalten“ aus einer WooCommerce-Seite → Upload hier → Sperrseite identisch (Texte, Countdown, Logo, Hintergrund, 3 Kacheln, Farbe; 6 Bilder in der Mediathek).

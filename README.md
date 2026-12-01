@@ -18,6 +18,16 @@ einstellbare Rollen, per geheimem Vorschau-Link oder IP-Liste.
 `{{feld}}` (immer maskiert) · `{{#feld}}…{{/feld}}` nur wenn gefüllt/an · `{{^feld}}…{{/feld}}` nur wenn leer/aus · `{{asset:pfad}}` Datei im Paket ·
 Systemwerte `{{site_name}} {{site_url}} {{login_url}} {{mode}} {{ende}} {{year}}` · alle Werte zusätzlich als `window.FGC` für JavaScript.
 
+## Für Themes: eigene Shop-Seiten
+
+Im Bereich „Nur Shop“ sperrt FG Curtain WooCommerce-Seiten (Shop, Kategorien, Produkte, Warenkorb, Kasse, Konto), die Store-API und `?wc-ajax=`. Seiten, die das Theme selbst für den Shop baut (z. B. eine Merkliste), meldet es so an:
+
+```php
+add_filter( 'fgc_is_shop_request', function ( $shop, $is_rest = false ) {
+	return $shop || ( ! $is_rest && is_page( 'merkliste' ) );
+}, 10, 2 );
+```
+
 ## Notfall
 
 ```php

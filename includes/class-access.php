@@ -23,7 +23,7 @@ class Access {
 	/**
 	 * Entscheidung für eine Anfrage.
 	 *
-	 * @param array $ctx      Anfrage: path, query, logged_in, roles, ip, preview_cookie, salt, is_rest, is_cli, woo_active, is_shop_page, template_asset.
+	 * @param array $ctx      Anfrage: path, query, logged_in, roles, can_edit, ip, preview_cookie, salt, is_rest, is_cli, woo_active, is_shop_page, template_asset.
 	 * @param array $settings Einstellungen (Settings::all()).
 	 * @return string 'pass' | 'gate'
 	 */
@@ -41,8 +41,8 @@ class Access {
 		}
 
 		$logged_in = ! empty( $ctx['logged_in'] );
-		if ( $logged_in && ! empty( $ctx['is_rest'] ) ) {
-			return 'pass'; // Editor/Block-Editor und eigene Tools angemeldeter Nutzer.
+		if ( $logged_in && ! empty( $ctx['is_rest'] ) && ! empty( $ctx['can_edit'] ) ) {
+			return 'pass'; // Block-Editor und Werkzeuge im Backend (wer Beiträge bearbeiten darf). Kunden gelten wie im Frontend.
 		}
 		if ( $logged_in ) {
 			$roles   = (array) ( $ctx['roles'] ?? array() );
@@ -61,6 +61,24 @@ class Access {
 			return 'pass';
 		}
 		return 'gate';
+	}
+
+	/**
+	 * Gehört die Anfrage zum Shop, auch ohne Shop-Seite? WooCommerce-Store-API (Warenkorb, Kasse, Produkte für
+	 * Blöcke) und ?wc-ajax=… (Warenkorb-Knöpfe klassischer Themes). Sonst bliebe im Bereich „Nur Shop“ das Bestellen
+	 * über die Schnittstelle offen, obwohl die Shop-Seiten gesperrt sind.
+	 *
+	 * @param string $path    Pfad (bei REST: /wp-json/…).
+	 * @param array  $query   GET-Parameter.
+	 * @param bool   $is_rest REST-Anfrage.
+	 * @return bool
+	 */
+	public static function shop_request( $path, array $query, $is_rest ) {
+		if ( isset( $query['wc-ajax'] ) ) {
+			return true;
+		}
+		$path = (string) self::normalize( (string) $path );
+		return $is_rest && 1 === preg_match( '#^/wp-json/wc/store(/|$)#', $path );
 	}
 
 	/**

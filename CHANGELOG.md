@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 – 2026-12-01
+
+- **Bereich „Nur Shop“ vollständig:** Auch WooCommerce-Store-API (`/wp-json/wc/store/…`: Warenkorb, Kasse, Produktdaten für Blöcke) und `?wc-ajax=…` sind für gesperrte Besucher zu. Vorher konnte man bei gesperrten Shop-Seiten über die Schnittstelle weiter bestellen.
+- **Kaufbutton aus:** Solange der Shop für einen Besucher zu ist, sind Produkte nicht kaufbar – auch in Produktblöcken auf offenen Seiten (z. B. Startseite) und über Links wie `?add-to-cart=ID`.
+- **Angemeldete Kunden:** REST ist während einer Sperre nur noch für Nutzer frei, die Beiträge bearbeiten dürfen (Block-Editor) oder eine Durchlass-Rolle haben. Vorher passierte jeder Angemeldete – ein Kunde konnte trotz Sperre über die Store-API bestellen.
+- **Neuer Filter `fgc_is_shop_request`** für Theme-eigene Shop-Seiten (z. B. eine Merkliste), siehe README.
+
 ## 1.1.0 – 2026-12-01
 
 - Template-Sprache: umgekehrte Abschnitte `{{^feld}}…{{/feld}}` – Inhalt nur, wenn das Feld leer bzw. aus ist (Rückfälle wie „Paket-Logo, solange kein eigenes gewählt ist“ oder „in Kürze“ ohne Datum).

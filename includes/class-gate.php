@@ -54,6 +54,10 @@ class Gate {
 		// Nach WordPress' eigener Cookie-/Nonce-Prüfung (Priorität 100): Wer per Cookie ohne gültige REST-Nonce kommt, ist dann
 		// schon abgemeldet und wird wie ein Gast behandelt – sonst könnten angemeldete Kunden Inhalte über /wp-json/ lesen.
 		add_filter( 'rest_authentication_errors', array( $this, 'rest_gate' ), 110 );
+		// Solange der Shop für diesen Besucher zu ist: nichts in den Warenkorb legen können – auch nicht über Produktblöcke
+		// auf Seiten, die offen bleiben (z. B. Startseite im Bereich „Nur Shop“).
+		add_filter( 'woocommerce_is_purchasable', array( $this, 'purchasable' ), 99 );
+		add_filter( 'woocommerce_variation_is_purchasable', array( $this, 'purchasable' ), 99 );
 		add_action( 'admin_bar_menu', array( $this, 'admin_bar' ), 100 );
 		add_action( 'fgc_hourly', array( $this, 'tick' ) );
 	}
@@ -149,12 +153,39 @@ class Gate {
 	}
 
 	/**
+	 * Kaufbar nur, wenn der Shop für diesen Besucher offen ist.
+	 *
+	 * @param bool $purchasable Bisher.
+	 * @return bool
+	 */
+	public function purchasable( $purchasable ) {
+		static $closed = null;
+		if ( ! $purchasable ) {
+			return false;
+		}
+		if ( null === $closed ) {
+			$s    = Settings::all();
+			$mode = Schedule::effective_mode( $s, time() );
+			if ( 'off' === $mode ) {
+				$closed = false;
+			} else {
+				$s['mode']           = $mode;
+				$ctx                 = $this->context( defined( 'REST_REQUEST' ) && REST_REQUEST, false );
+				$ctx['is_shop_page'] = true;
+				$closed              = 'gate' === Access::decide( $ctx, $s );
+			}
+		}
+		return ! $closed;
+	}
+
+	/**
 	 * Anfrage-Kontext für Access::decide().
 	 *
-	 * @param bool $is_rest REST-Anfrage.
+	 * @param bool $is_rest     REST-Anfrage.
+	 * @param bool $detect_shop Shop-Seite ermitteln (aus, wenn der Aufrufer sie selbst setzt).
 	 * @return array
 	 */
-	public function context( $is_rest ) {
+	public function context( $is_rest, $detect_shop = true ) {
 		// phpcs:disable WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
 		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/';
 		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
@@ -165,13 +196,24 @@ class Gate {
 		if ( $is_rest && isset( $_GET['rest_route'] ) ) {
 			$path = '/wp-json' . '/' . ltrim( (string) wp_unslash( $_GET['rest_route'] ), '/' );
 		}
-		$user = wp_get_current_user();
-		$shop = function_exists( 'is_woocommerce' ) && ! $is_rest && ( is_woocommerce() || is_cart() || is_checkout() || is_account_page() );
+		$user  = wp_get_current_user();
+		$query = (array) wp_unslash( $_GET );
+		$shop  = $detect_shop && ( Access::shop_request( $path, $query, $is_rest )
+			|| ( function_exists( 'is_woocommerce' ) && ! $is_rest && ( is_woocommerce() || is_cart() || is_checkout() || is_account_page() ) ) );
+		/**
+		 * Gehört diese Anfrage zum Shop (Bereich „Nur Shop“)? Für Theme-eigene Shop-Seiten, z. B. eine Merkliste.
+		 *
+		 * @param bool $shop    Erkannt.
+		 * @param bool $is_rest REST-Anfrage.
+		 * @param string $path  Pfad.
+		 */
+		$shop = $detect_shop && (bool) apply_filters( 'fgc_is_shop_request', $shop, $is_rest, $path );
 		$ctx  = array(
 			'path'           => $path,
-			'query'          => (array) wp_unslash( $_GET ),
+			'query'          => $query,
 			'logged_in'      => $user->exists(),
 			'roles'          => (array) $user->roles,
+			'can_edit'       => $user->exists() && user_can( $user, 'edit_posts' ),
 			'ip'             => isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '',
 			'preview_cookie' => isset( $_COOKIE[ self::COOKIE ] ) ? (string) $_COOKIE[ self::COOKIE ] : '',
 			'salt'           => wp_salt( 'auth' ),

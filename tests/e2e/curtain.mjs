@@ -97,6 +97,22 @@ try {
 	r = await get(await ctx(), '/shop/');
 	check(r.status === 200 && r.body.includes('class="kicker">Neuer Shop<'), 'Shop → Neuer-Shop-Seite', `${r.status} ${h1(r.body)}`);
 	check((r.headers['x-robots-tag'] || '').includes('noindex'), 'noindex gesetzt');
+	// 1.2.0: Bestellen über die Schnittstelle ist mit dem Shop gesperrt (vorher offen).
+	r = await get(await ctx(), '/wp-json/wc/store/v1/products');
+	check(r.status === 403, 'Store-API Produkte → 403', r.status);
+	r = await get(await ctx(), '/wp-json/wc/store/v1/cart');
+	check(r.status === 403, 'Store-API Warenkorb → 403', r.status);
+	r = await get(await ctx(), '/?wc-ajax=get_refreshed_fragments');
+	check(r.body.includes('class="kicker">Neuer Shop<'), '?wc-ajax= → Sperrseite', r.status);
+	r = await get(await ctx(), '/wp-json/wp/v2/pages');
+	check(r.status === 200, 'WP-REST außerhalb des Shops bleibt offen', r.status);
+	{
+		const pid = String(php('echo (wc_get_products(array("type"=>"simple","status"=>"publish","limit"=>1,"return"=>"ids"))[0] ?? 0);')).trim();
+		const c = await ctx();
+		await get(c, '/?add-to-cart=' + pid);
+		const ck = (await c.cookies()).map((x) => x.name);
+		check(pid !== '0' && !ck.includes('woocommerce_items_in_cart'), '?add-to-cart= legt nichts in den Warenkorb', `id ${pid} ${ck.join(',')}`);
+	}
 
 	console.log('Nur Shop ohne WooCommerce:');
 	wp('plugin deactivate woocommerce');

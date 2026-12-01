@@ -23,7 +23,7 @@ jobs:
       - name: Syntax (php -l)
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: Unit-Tests
-        run: for t in tests/unit/test-*.php; do echo "::group::$t"; php "$t" || exit 1; echo "::endgroup::"; done
+        run: bin/test.sh
   js:
     name: JavaScript-Syntax
     runs-on: ubuntu-latest

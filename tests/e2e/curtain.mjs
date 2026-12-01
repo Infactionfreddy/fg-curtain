@@ -1,0 +1,162 @@
+// FG Curtain – End-to-End-Tests gegen eine laufende WordPress-Instanz (mit WooCommerce) – siehe tests/e2e/README.md.
+// Umgebung: FGC_BASE (z. B. http://localhost:8088), FGC_WPCLI (Befehl für WP-CLI, z. B. "/pfad/local/wp"),
+//           FGC_ADMIN_USER / FGC_ADMIN_PASS (Administrator), FGC_DEBUG_LOG (optional: Pfad zu debug.log).
+// Verändert die Instanz (Einstellungen, Testbenutzer fgc-kunde/fgc-redakteur, Testtemplate e2e-test) und räumt am Ende auf.
+import { chromium } from 'playwright';
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BASE = process.env.FGC_BASE || 'http://localhost:8088';
+const WPCLI = process.env.FGC_WPCLI;
+const ADMIN = { user: process.env.FGC_ADMIN_USER, pass: process.env.FGC_ADMIN_PASS };
+if (!WPCLI || !ADMIN.user || !ADMIN.pass) { console.error('FGC_WPCLI, FGC_ADMIN_USER, FGC_ADMIN_PASS setzen (siehe README)'); process.exit(2); }
+
+let fails = 0, count = 0;
+const check = (cond, name, extra = '') => { count++; if (!cond) fails++; console.log(`  ${cond ? '✔' : '✘'} ${name}${cond ? '' : ' ' + extra}`); };
+const wp = (args) => execSync(`${WPCLI} ${args}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const php = (code) => wp(`eval ${JSON.stringify(code)}`);
+const setS = (obj) => php(`FGCurtain\\Settings::update(json_decode('${JSON.stringify(obj).replace(/'/g, "\\'")}', true)); FGCurtain\\Gate::instance()->tick();`);
+const KPASS = 'Fgc-E2e-' + Math.random().toString(36).slice(2, 10) + '!9';
+
+const browser = await chromium.launch({ channel: 'chrome' });
+const ctx = async () => browser.newContext({ locale: 'de-DE' });
+async function login(c, user, pass) {
+	const p = await c.newPage();
+	await p.goto(BASE + '/wp-login.php');
+	await p.fill('#user_login', user); await p.fill('#user_pass', pass);
+	await Promise.all([p.waitForNavigation(), p.click('#wp-submit')]);
+	return p;
+}
+async function get(c, url, opts = {}) {
+	const r = await c.request.fetch(BASE + url, { maxRedirects: 0, failOnStatusCode: false, ...opts });
+	return { status: r.status(), headers: r.headers(), body: await r.text() };
+}
+const h1 = (body) => (body.match(/<h1[^>]*>([^<]*)/) || [])[1] || '';
+
+// ---------- Vorbereitung ----------
+const log0 = process.env.FGC_DEBUG_LOG && fs.existsSync(process.env.FGC_DEBUG_LOG) ? fs.statSync(process.env.FGC_DEBUG_LOG).size : 0;
+for (const [u, role] of [['fgc-kunde', 'customer'], ['fgc-redakteur', 'editor']]) {
+	try { wp(`user delete ${u} --yes`); } catch { /* gab es nicht */ }
+	wp(`user create ${u} ${u}@example.com --role=${role} --user_pass='${KPASS}'`);
+}
+const before = php('echo wp_json_encode(get_option("fgc_settings"));');
+setS({ mode: 'maintenance', scope: 'site', template: 'wartung', start: 0, end: 0, ips: '', roles: ['administrator', 'editor', 'shop_manager'] });
+const token = php('echo FGCurtain\\Settings::get("preview_token");');
+
+try {
+	console.log('Wartung, ganze Website:');
+	const gast = await ctx();
+	let r = await get(gast, '/');
+	check(r.status === 503, 'Gast / → 503', r.status);
+	check(/^\d+$/.test(r.headers['retry-after'] || ''), 'Retry-After gesetzt', r.headers['retry-after']);
+	check(/no-cache|no-store/.test(r.headers['cache-control'] || ''), 'nicht cachebar');
+	check(h1(r.body) === 'Wir sind gleich zurück', 'Wartungs-Template', h1(r.body));
+	r = await get(gast, '/wp-login.php'); check(r.status === 200, 'Login erreichbar', r.status);
+	r = await get(gast, '/wp-json/wp/v2/posts'); check(r.status === 503 && r.body.includes('fgc_gesperrt'), 'Gast-REST gesperrt', r.status);
+	r = await get(gast, '/wp-json/wc/v3/wc_paypal/webhook', { method: 'POST', data: '{}' });
+	check(r.status !== 503 && !r.body.includes('fgc_gesperrt') && !r.body.includes('<h1'), 'PayPal-Webhook passiert', r.status);
+	r = await get(gast, '/?wc-api=WC_Gateway_Paypal'); check(r.status !== 503, '?wc-api= passiert', r.status);
+
+	const admin = await ctx();
+	const ap = await login(admin, ADMIN.user, ADMIN.pass);
+	await ap.goto(BASE + '/');
+	check(!(await ap.content()).includes('Wir sind gleich zurück'), 'Admin sieht die Website');
+	check(await ap.locator('#wp-admin-bar-fgc-status').count() === 1, 'Adminleiste zeigt Hinweis');
+
+	const kunde = await ctx();
+	await login(kunde, 'fgc-kunde', KPASS);
+	r = await get(kunde, '/'); check(r.status === 503, 'angemeldeter Kunde → Sperrseite', r.status);
+
+	console.log('Vorschau-Link:');
+	const vor = await ctx();
+	const vp = await vor.newPage();
+	await vp.goto(BASE + '/?fgc-vorschau=' + token);
+	check(!vp.url().includes('fgc-vorschau'), 'Token aus der Adresse entfernt', vp.url());
+	r = await get(vor, '/'); check(r.status === 200 && !r.body.includes('Wir sind gleich zurück'), 'mit Vorschau-Cookie → Website', r.status);
+	php('FGCurtain\\Settings::update(array("preview_token" => FGCurtain\\Settings::new_token()));');
+	r = await get(vor, '/'); check(r.status === 503, 'neuer Schlüssel → altes Cookie ungültig', r.status);
+	r = await get(await ctx(), '/?fgc-vorschau=falsch'); check(r.status === 503, 'falscher Schlüssel → Sperrseite', r.status);
+
+	console.log('IP-Liste:');
+	setS({ ips: '172.16.0.0/12\n192.168.0.0/16\n10.0.0.0/8\n127.0.0.1\n::1' });
+	r = await get(await ctx(), '/'); check(r.status === 200, 'IP in Liste → Website', r.status);
+	setS({ ips: '' });
+
+	console.log('Neuer Shop, nur Shop:');
+	setS({ mode: 'new_shop', template: 'neuer-shop', scope: 'shop' });
+	r = await get(await ctx(), '/'); check(r.status === 200 && h1(r.body) !== 'Unser neuer Shop öffnet bald', 'Startseite normal', h1(r.body));
+	r = await get(await ctx(), '/shop/');
+	check(r.status === 200 && h1(r.body) === 'Unser neuer Shop öffnet bald', 'Shop → Neuer-Shop-Seite', `${r.status} ${h1(r.body)}`);
+	check((r.headers['x-robots-tag'] || '').includes('noindex'), 'noindex gesetzt');
+
+	console.log('Nur Shop ohne WooCommerce:');
+	wp('plugin deactivate woocommerce');
+	try {
+		r = await get(await ctx(), '/'); check(r.status === 200, 'Startseite normal', r.status);
+		r = await get(await ctx(), '/shop/'); check(!r.body.includes('Unser neuer Shop öffnet bald'), '/shop/ nicht gesperrt', r.status);
+		await ap.goto(BASE + '/wp-admin/admin.php?page=fg-curtain&tab=status');
+		check((await ap.content()).includes('WooCommerce ist nicht aktiv'), 'Admin-Hinweis ohne WooCommerce');
+	} finally { wp('plugin activate woocommerce'); }
+
+	console.log('Geplantes Ende:');
+	setS({ mode: 'maintenance', template: 'wartung', scope: 'site', end: Math.floor(Date.now() / 1000) + 20 });
+	r = await get(await ctx(), '/'); check(r.status === 503, 'vor dem Ende gesperrt', r.status);
+	await new Promise((res) => setTimeout(res, 23000));
+	r = await get(await ctx(), '/'); check(r.status === 200, 'nach dem Ende automatisch frei', r.status);
+	check(php('echo FGCurtain\\Settings::get("mode");') === 'off', 'Modus steht auf off');
+	check(php('echo get_option("fgc_cache_state");').startsWith('off|'), 'Cache-Zustand auf off (Cache geleert)');
+	check(php('echo wp_json_encode(FGCurtain\\Log::all());').includes('Geplantes Ende erreicht'), 'Protokolleintrag');
+
+	console.log('Redaktion:');
+	setS({ mode: 'maintenance', template: 'wartung', end: 0 });
+	const red = await ctx();
+	const rp = await login(red, 'fgc-redakteur', KPASS);
+	await rp.goto(BASE + '/wp-admin/admin.php?page=fg-curtain&tab=status');
+	const tabs = await rp.locator('.nav-tab').allInnerTexts();
+	check(tabs.length === 1 && tabs[0] === 'Inhalte', 'Redakteur sieht nur „Inhalte“', tabs.join(','));
+	await rp.fill('#fgc-f-titel', 'Kurze Pause <3');
+	await Promise.all([rp.waitForNavigation(), rp.click('#submit')]);
+	check((await rp.content()).includes('Inhalte gespeichert'), 'Speichern bestätigt');
+	r = await get(await ctx(), '/'); check(h1(r.body) === 'Kurze Pause &lt;3', 'Gast sieht neuen Titel (maskiert)', h1(r.body));
+	const nonce = await rp.evaluate(async (b) => { const t = await (await fetch(b + '/wp-admin/admin.php?page=fg-curtain')).text(); return (t.match(/name="_wpnonce" value="([^"]+)"/) || [])[1]; }, BASE);
+	const forb = await red.request.post(BASE + '/wp-admin/admin-post.php', { form: { action: 'fgc_save_status', _wpnonce: nonce || 'x', mode: 'off', template: 'wartung', scope: 'site' }, failOnStatusCode: false, maxRedirects: 0 });
+	check(forb.status() === 403, 'Redakteur darf Modus nicht ändern', forb.status());
+	check(php('echo FGCurtain\\Settings::get("mode");') === 'maintenance', 'Modus unverändert');
+
+	console.log('Template-Upload:');
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'fgc-e2e-'));
+	const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../templates/coming-soon');
+	for (const [name, extra] of [['boese', 'evil.php'], ['gut', null]]) {
+		const d = path.join(tmp, name); fs.mkdirSync(d);
+		for (const f of fs.readdirSync(src)) fs.copyFileSync(path.join(src, f), path.join(d, f));
+		const m = JSON.parse(fs.readFileSync(path.join(d, 'template.json'), 'utf8')); m.id = 'e2e-test'; m.name = 'E2E-Test';
+		fs.writeFileSync(path.join(d, 'template.json'), JSON.stringify(m));
+		if (extra) fs.writeFileSync(path.join(d, extra), '<?php echo 1;');
+		execSync(`cd "${d}" && zip -qr ../${name}.zip .`);
+	}
+	await ap.goto(BASE + '/wp-admin/admin.php?page=fg-curtain&tab=templates');
+	await ap.setInputFiles('input[name=paket]', path.join(tmp, 'boese.zip'));
+	await Promise.all([ap.waitForNavigation(), ap.click('input[type=submit][value=Hochladen]')]);
+	check((await ap.content()).includes('Dateityp nicht erlaubt: evil.php'), 'Paket mit PHP abgelehnt');
+	check(php('echo is_dir(FGCurtain\\Templates::upload_root() . "/e2e-test") ? "ja" : "nein";') === 'nein', 'nichts entpackt');
+	await ap.setInputFiles('input[name=paket]', path.join(tmp, 'gut.zip'));
+	await Promise.all([ap.waitForNavigation(), ap.click('input[type=submit][value=Hochladen]')]);
+	check((await ap.content()).includes('Template „E2E-Test“ 1.0.0 installiert'), 'gültiges Paket installiert');
+	r = await get(await ctx(), '/wp-content/uploads/fg-curtain/e2e-test/style.css'); check(r.status === 200, 'Template-Assets erreichbar', r.status);
+	php('FGCurtain\\Templates::delete("e2e-test");');
+	fs.rmSync(tmp, { recursive: true, force: true });
+} finally {
+	php(`update_option("fgc_settings", json_decode(${JSON.stringify(before)}, true)); FGCurtain\\Gate::instance()->tick();`);
+	for (const u of ['fgc-kunde', 'fgc-redakteur']) { try { wp(`user delete ${u} --yes`); } catch { /* */ } }
+	await browser.close();
+}
+
+if (process.env.FGC_DEBUG_LOG && fs.existsSync(process.env.FGC_DEBUG_LOG)) {
+	const neu = fs.readFileSync(process.env.FGC_DEBUG_LOG, 'utf8').slice(log0).split('\n').filter((l) => /PHP (Fatal|Warning|Notice|Deprecated)/.test(l) && /fg-curtain/.test(l));
+	check(neu.length === 0, 'keine PHP-Meldungen aus fg-curtain', neu.slice(0, 3).join(' | '));
+}
+console.log(`${count - fails}/${count} bestanden`);
+process.exit(fails ? 1 : 0);

@@ -1,0 +1,550 @@
+<?php
+/**
+ * Verwaltung „Vorhang“: Status, Inhalte (Redaktion), Templates, Zugang.
+ *
+ * Rechte: Inhalte + Vorschau → fgc_edit_content; alles andere → manage_options;
+ * Templates hochladen/exportieren/löschen in Multisite nur Super-Admins.
+ *
+ * @package FGCurtain
+ */
+
+namespace FGCurtain;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Admin.
+ */
+class Admin {
+
+	const SLUG  = 'fg-curtain';
+	const MODES = array(
+		'off'         => 'Aus – Website normal sichtbar',
+		'maintenance' => 'Wartung (503, Suchmaschinen warten)',
+		'coming_soon' => 'Coming soon (noindex)',
+		'new_shop'    => 'Neuer Shop (noindex)',
+	);
+
+	/**
+	 * Instanz.
+	 *
+	 * @var Admin|null
+	 */
+	private static $instance = null;
+
+	/**
+	 * Singleton.
+	 *
+	 * @return Admin
+	 */
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Hooks.
+	 */
+	public function register() {
+		add_action( 'admin_menu', array( $this, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
+		add_action( 'admin_init', array( $this, 'preview' ) );
+		foreach ( array( 'save_status', 'save_content', 'save_access', 'new_token', 'upload', 'export', 'delete' ) as $a ) {
+			add_action( 'admin_post_fgc_' . $a, array( $this, 'handle_' . $a ) );
+		}
+	}
+
+	/** Darf Templates verwalten (Upload/Export/Löschen)? */
+	private function can_manage_templates() {
+		return is_multisite() ? is_super_admin() : current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Menü.
+	 */
+	public function menu() {
+		add_menu_page( 'Vorhang – Wartung & Coming soon', 'Vorhang', Plugin::CAP_CONTENT, self::SLUG, array( $this, 'page' ), 'dashicons-welcome-view-site', 81 );
+	}
+
+	/**
+	 * CSS/JS nur auf der eigenen Seite.
+	 *
+	 * @param string $hook Seite.
+	 */
+	public function assets( $hook ) {
+		if ( 'toplevel_page_' . self::SLUG !== $hook ) {
+			return;
+		}
+		wp_enqueue_media();
+		wp_enqueue_style( 'fgc-admin', FGC_URL . 'assets/css/admin.css', array(), FGC_VERSION );
+		wp_enqueue_script( 'fgc-admin', FGC_URL . 'assets/js/admin.js', array( 'jquery' ), FGC_VERSION, true );
+	}
+
+	/**
+	 * Vorschau eines Templates mit den gespeicherten Inhalten (iframe auf der Inhalte-Seite).
+	 */
+	public function preview() {
+		if ( empty( $_GET['fgc_preview'] ) || ! current_user_can( Plugin::CAP_CONTENT ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			return;
+		}
+		check_admin_referer( 'fgc_preview' );
+		$t = Templates::get( sanitize_key( wp_unslash( $_GET['fgc_preview'] ) ) );
+		if ( ! $t ) {
+			wp_die( 'Template nicht gefunden.' );
+		}
+		$mode = in_array( Settings::get( 'mode' ), (array) $t['manifest']['modes'], true ) ? Settings::get( 'mode' ) : $t['manifest']['modes'][0];
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=utf-8' );
+		echo Gate::instance()->render( $t, $mode, Settings::all() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Engine maskiert.
+		exit;
+	}
+
+	/**
+	 * Seite.
+	 */
+	public function page() {
+		$admin = current_user_can( 'manage_options' );
+		$tabs  = $admin ? array( 'status' => 'Status', 'inhalte' => 'Inhalte', 'templates' => 'Templates', 'zugang' => 'Zugang' ) : array( 'inhalte' => 'Inhalte' );
+		$tab   = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$tab   = isset( $tabs[ $tab ] ) ? $tab : array_key_first( $tabs );
+		$s     = Settings::all();
+		$eff   = Schedule::effective_mode( $s, time() );
+
+		echo '<div class="wrap fgc"><h1>Vorhang <span class="fgc-badge fgc-' . esc_attr( $eff ) . '">' . esc_html( 'off' === $eff ? 'Website sichtbar' : self::MODES[ $eff ] ) . '</span></h1>';
+		$this->notices( $s );
+		echo '<nav class="nav-tab-wrapper">';
+		foreach ( $tabs as $k => $label ) {
+			printf( '<a class="nav-tab%s" href="%s">%s</a>', $k === $tab ? ' nav-tab-active' : '', esc_url( $this->url( $k ) ), esc_html( $label ) );
+		}
+		echo '</nav>';
+		$this->{'tab_' . $tab}( $s );
+		echo '</div>';
+	}
+
+	/**
+	 * Hinweise (Flash + Konflikte).
+	 *
+	 * @param array $s Einstellungen.
+	 */
+	private function notices( array $s ) {
+		$key   = 'fgc_notice_' . get_current_user_id();
+		$flash = get_transient( $key );
+		if ( is_array( $flash ) ) {
+			delete_transient( $key );
+			printf( '<div class="notice notice-%s is-dismissible"><p>%s</p></div>', esc_attr( $flash[0] ), esc_html( $flash[1] ) );
+		}
+		if ( 'yes' === get_option( 'woocommerce_coming_soon' ) && 'off' !== $s['mode'] ) {
+			echo '<div class="notice notice-warning"><p>WooCommerce hat seinen eigenen „Coming soon“-Modus aktiv (WooCommerce → Einstellungen → Sichtbarkeit). Bitte nur einen nutzen.</p></div>';
+		}
+		if ( 'shop' === $s['scope'] && ! class_exists( 'WooCommerce' ) ) {
+			echo '<div class="notice notice-warning"><p>Bereich „nur Shop“ ist gewählt, aber WooCommerce ist nicht aktiv – es wird nichts gesperrt.</p></div>';
+		}
+	}
+
+	/* ---------------- Tabs ---------------- */
+
+	/**
+	 * Status.
+	 *
+	 * @param array $s Einstellungen.
+	 */
+	private function tab_status( array $s ) {
+		$all = Templates::all();
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="fgc-form">';
+		wp_nonce_field( 'fgc_save_status' );
+		echo '<input type="hidden" name="action" value="fgc_save_status"><table class="form-table" role="presentation">';
+		echo '<tr><th scope="row"><label for="fgc-template">Template</label></th><td><select id="fgc-template" name="template">';
+		foreach ( $all as $id => $t ) {
+			printf( '<option value="%s" data-modes="%s"%s>%s</option>', esc_attr( $id ), esc_attr( implode( ' ', $t['manifest']['modes'] ) ), selected( $s['template'], $id, false ), esc_html( $t['manifest']['name'] . ( $t['builtin'] ? '' : ' (hochgeladen)' ) ) );
+		}
+		echo '</select></td></tr><tr><th scope="row">Modus</th><td><fieldset>';
+		foreach ( self::MODES as $k => $label ) {
+			printf( '<label class="fgc-mode" data-mode="%1$s"><input type="radio" name="mode" value="%1$s"%2$s> %3$s</label><br>', esc_attr( $k ), checked( $s['mode'], $k, false ), esc_html( $label ) );
+		}
+		echo '</fieldset></td></tr><tr><th scope="row">Bereich</th><td><fieldset>';
+		printf( '<label><input type="radio" name="scope" value="site"%s> Ganze Website</label><br>', checked( $s['scope'], 'site', false ) );
+		printf( '<label><input type="radio" name="scope" value="shop"%s%s> Nur Shop (Produkte, Kategorien, Warenkorb, Kasse, Konto)</label>', checked( $s['scope'], 'shop', false ), class_exists( 'WooCommerce' ) ? '' : ' disabled' );
+		echo class_exists( 'WooCommerce' ) ? '' : '<p class="description">Nur mit WooCommerce verfügbar.</p>';
+		echo '</fieldset></td></tr>';
+		printf( '<tr><th scope="row"><label for="fgc-start">Start</label></th><td><input type="datetime-local" id="fgc-start" name="start" value="%s"> <span class="description">leer = sofort</span></td></tr>', esc_attr( Schedule::ts_to_local( (int) $s['start'] ) ) );
+		printf( '<tr><th scope="row"><label for="fgc-end">Ende</label></th><td><input type="datetime-local" id="fgc-end" name="end" value="%s"> <span class="description">leer = bis zum Abschalten; danach schaltet sich der Vorhang selbst ab (Zeitzone: %s)</span></td></tr>', esc_attr( Schedule::ts_to_local( (int) $s['end'] ) ), esc_html( wp_timezone_string() ) );
+		echo '</table>';
+		submit_button( 'Speichern' );
+		echo '</form><h2>Protokoll</h2><table class="widefat striped fgc-log"><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>';
+		foreach ( array_slice( array_reverse( Log::all() ), 0, 20 ) as $e ) {
+			printf( '<tr><td>%s</td><td>%s</td><td>%s</td></tr>', esc_html( wp_date( 'd.m.Y H:i', (int) $e['time'] ) ), esc_html( $e['user'] ), esc_html( $e['message'] ) );
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * Inhalte (Redaktion).
+	 *
+	 * @param array $s Einstellungen.
+	 */
+	private function tab_inhalte( array $s ) {
+		$t = Templates::get( (string) $s['template'] );
+		if ( ! $t ) {
+			echo '<p>Das gewählte Template ist nicht vorhanden.</p>';
+			return;
+		}
+		$id     = $t['manifest']['id'];
+		$values = (array) ( $s['values'][ $id ] ?? array() );
+		echo '<div class="fgc-inhalte"><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="fgc-form">';
+		wp_nonce_field( 'fgc_save_content' );
+		printf( '<input type="hidden" name="action" value="fgc_save_content"><input type="hidden" name="template" value="%s">', esc_attr( $id ) );
+		printf( '<p>Template: <strong>%s</strong></p><table class="form-table" role="presentation">', esc_html( $t['manifest']['name'] ) );
+		foreach ( (array) $t['manifest']['fields'] as $f ) {
+			$key = $f['key'];
+			$val = array_key_exists( $key, $values ) ? $values[ $key ] : ( $f['default'] ?? '' );
+			printf( '<tr><th scope="row"><label for="fgc-f-%1$s">%2$s</label></th><td>%3$s</td></tr>', esc_attr( $key ), esc_html( $f['label'] ?? $key ), $this->field( $f, $val ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- field() maskiert.
+		}
+		echo '</table>';
+		submit_button( 'Inhalte speichern' );
+		$src = wp_nonce_url( admin_url( 'admin.php?page=' . self::SLUG . '&fgc_preview=' . $id ), 'fgc_preview' );
+		printf( '</form><div class="fgc-vorschau"><h2>Vorschau</h2><iframe title="Vorschau der Sperrseite" src="%s"></iframe><p><a href="%s" target="_blank" rel="noopener">In neuem Tab öffnen</a></p></div></div>', esc_url( $src ), esc_url( $src ) );
+	}
+
+	/**
+	 * Formularfeld je Typ.
+	 *
+	 * @param array $f   Feld.
+	 * @param mixed $val Wert.
+	 * @return string
+	 */
+	private function field( array $f, $val ) {
+		$n  = 'f[' . $f['key'] . ']';
+		$id = 'fgc-f-' . $f['key'];
+		switch ( $f['type'] ) {
+			case 'textarea':
+			case 'richtext':
+				$hint = 'richtext' === $f['type'] ? '<p class="description">Erlaubt: Absätze, fett, kursiv, Links.</p>' : '';
+				return sprintf( '<textarea id="%s" name="%s" rows="4" class="large-text">%s</textarea>%s', esc_attr( $id ), esc_attr( $n ), esc_textarea( (string) $val ), $hint );
+			case 'datetime':
+				return sprintf( '<input type="datetime-local" id="%s" name="%s" value="%s">', esc_attr( $id ), esc_attr( $n ), esc_attr( Schedule::ts_to_local( (int) $val ) ) );
+			case 'color':
+				return sprintf( '<input type="color" id="%s" name="%s" value="%s">', esc_attr( $id ), esc_attr( $n ), esc_attr( sanitize_hex_color( (string) $val ) ?: '#000000' ) );
+			case 'image':
+				$url = $val ? wp_get_attachment_image_url( (int) $val, 'thumbnail' ) : '';
+				return sprintf(
+					'<div class="fgc-bild"><input type="hidden" id="%1$s" name="%2$s" value="%3$s"><img src="%4$s" alt=""%5$s> <button type="button" class="button fgc-bild-wahl">Bild wählen</button> <button type="button" class="button-link fgc-bild-weg"%6$s>entfernen</button></div>',
+					esc_attr( $id ),
+					esc_attr( $n ),
+					esc_attr( (string) (int) $val ),
+					esc_url( (string) $url ),
+					$url ? '' : ' hidden',
+					$url ? '' : ' hidden'
+				);
+			case 'url':
+				return sprintf( '<input type="url" id="%s" name="%s" value="%s" class="regular-text" placeholder="https://">', esc_attr( $id ), esc_attr( $n ), esc_attr( (string) $val ) );
+			case 'email':
+				return sprintf( '<input type="email" id="%s" name="%s" value="%s" class="regular-text">', esc_attr( $id ), esc_attr( $n ), esc_attr( (string) $val ) );
+			case 'toggle':
+				return sprintf( '<input type="hidden" name="%2$s" value="0"><label><input type="checkbox" id="%1$s" name="%2$s" value="1"%3$s> an</label>', esc_attr( $id ), esc_attr( $n ), checked( (bool) $val, true, false ) );
+			case 'select':
+				$o = '';
+				foreach ( (array) $f['options'] as $k => $label ) {
+					$v  = is_int( $k ) ? (string) $label : (string) $k;
+					$o .= sprintf( '<option value="%s"%s>%s</option>', esc_attr( $v ), selected( (string) $val, $v, false ), esc_html( (string) $label ) );
+				}
+				return sprintf( '<select id="%s" name="%s">%s</select>', esc_attr( $id ), esc_attr( $n ), $o );
+			case 'number':
+				return sprintf( '<input type="number" id="%s" name="%s" value="%s" min="%s" max="%s" class="small-text">', esc_attr( $id ), esc_attr( $n ), esc_attr( (string) (int) $val ), esc_attr( (string) $f['min'] ), esc_attr( (string) $f['max'] ) );
+			default:
+				return sprintf( '<input type="text" id="%s" name="%s" value="%s" class="regular-text">', esc_attr( $id ), esc_attr( $n ), esc_attr( (string) $val ) );
+		}
+	}
+
+	/**
+	 * Templates.
+	 *
+	 * @param array $s Einstellungen.
+	 */
+	private function tab_templates( array $s ) {
+		$manage = $this->can_manage_templates();
+		echo '<table class="widefat striped"><thead><tr><th>Name</th><th>Version</th><th>Modi</th><th>Herkunft</th><th>Aktionen</th></tr></thead><tbody>';
+		foreach ( Templates::all() as $id => $t ) {
+			$m    = $t['manifest'];
+			$acts = '';
+			if ( $manage ) {
+				foreach ( array( 0 => 'Export', 1 => 'Export mit Inhalten' ) as $with => $label ) {
+					$acts .= sprintf( '<a class="button button-small" href="%s">%s</a> ', esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fgc_export&id=' . $id . '&with_values=' . $with ), 'fgc_export' ) ), esc_html( $label ) );
+				}
+				if ( ! $t['builtin'] ) {
+					$acts .= sprintf( '<a class="button button-small button-link-delete fgc-loeschen" href="%s">Löschen</a>', esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fgc_delete&id=' . $id ), 'fgc_delete' ) ) );
+				}
+			}
+			printf(
+				'<tr><td><strong>%s</strong>%s<br><code>%s</code></td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
+				esc_html( $m['name'] ),
+				$id === $s['template'] ? ' <span class="fgc-aktiv">aktiv</span>' : '',
+				esc_html( $id ),
+				esc_html( $m['version'] ),
+				esc_html( implode( ', ', array_map( static function ( $x ) { return self::MODES[ $x ] ?? $x; }, $m['modes'] ) ) ),
+				$t['builtin'] ? 'mitgeliefert' : 'hochgeladen',
+				$acts // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- oben maskiert.
+			);
+		}
+		echo '</tbody></table>';
+		if ( $manage ) {
+			echo '<h2>Template hochladen / importieren</h2><form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+			wp_nonce_field( 'fgc_upload' );
+			echo '<input type="hidden" name="action" value="fgc_upload"><input type="file" name="paket" accept=".zip" required> ';
+			submit_button( 'Hochladen', 'secondary', 'submit', false );
+			echo '<p class="description">ZIP mit <code>template.json</code> und <code>index.html</code>. Enthält das Paket Inhalte (Export mit Inhalten), werden Texte und Bilder übernommen. Gleiche id ersetzt das vorhandene Template; gespeicherte Inhalte bleiben.</p></form>';
+		}
+	}
+
+	/**
+	 * Zugang.
+	 *
+	 * @param array $s Einstellungen.
+	 */
+	private function tab_zugang( array $s ) {
+		$link = add_query_arg( 'fgc-vorschau', $s['preview_token'], home_url( '/' ) );
+		echo '<h2>Vorschau-Link</h2><p>Wer diesen Link öffnet, sieht 7 Tage lang die echte Website (z. B. Kunden, Verein, Tester).</p>';
+		printf( '<p><input type="text" readonly class="large-text code fgc-link" value="%s"> <button type="button" class="button fgc-kopieren">Kopieren</button></p>', esc_attr( $link ) );
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'fgc_new_token' );
+		echo '<input type="hidden" name="action" value="fgc_new_token">';
+		submit_button( 'Neuen Link erzeugen (alter wird ungültig)', 'secondary', 'submit', false );
+		echo '</form><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="fgc-form">';
+		wp_nonce_field( 'fgc_save_access' );
+		echo '<input type="hidden" name="action" value="fgc_save_access"><table class="form-table" role="presentation"><tr><th scope="row">Angemeldete Rollen sehen die Website</th><td><fieldset>';
+		foreach ( wp_roles()->get_names() as $role => $name ) {
+			$admin = 'administrator' === $role;
+			printf( '<label><input type="checkbox" name="roles[]" value="%s"%s%s> %s</label><br>', esc_attr( $role ), checked( $admin || in_array( $role, (array) $s['roles'], true ), true, false ), $admin ? ' disabled' : '', esc_html( translate_user_role( $name ) ) . ( $admin ? ' <span class="description">(immer)</span>' : '' ) );
+		}
+		echo '</fieldset></td></tr>';
+		printf( '<tr><th scope="row"><label for="fgc-ips">IP-Adressen</label></th><td><textarea id="fgc-ips" name="ips" rows="4" class="large-text code">%s</textarea><p class="description">Eine je Zeile, auch Bereiche (203.0.113.0/24, 2001:db8::/32). Deine IP: <code>%s</code></p></td></tr>', esc_textarea( $s['ips'] ), esc_html( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) );
+		printf( '<tr><th scope="row"><label for="fgc-paths">Immer erreichbare Pfade</label></th><td><textarea id="fgc-paths" name="allow_paths" rows="6" class="large-text code">%s</textarea><p class="description">Pfad-Anfänge, einer je Zeile (Zahlungs-Webhooks stehen schon drin). Login, Admin und Cron sind immer frei.</p></td></tr></table>', esc_textarea( $s['allow_paths'] ) );
+		submit_button( 'Speichern' );
+		echo '</form>';
+	}
+
+	/* ---------------- Aktionen ---------------- */
+
+	/** Status speichern. */
+	public function handle_save_status() {
+		$this->guard( 'fgc_save_status', 'manage_options' );
+		// phpcs:disable WordPress.Security.NonceVerification -- guard() prüft die Nonce.
+		$template = isset( $_POST['template'] ) ? sanitize_key( wp_unslash( $_POST['template'] ) ) : '';
+		$mode     = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'off';
+		$scope    = isset( $_POST['scope'] ) && 'shop' === $_POST['scope'] ? 'shop' : 'site';
+		$start    = Schedule::local_to_ts( isset( $_POST['start'] ) ? sanitize_text_field( wp_unslash( $_POST['start'] ) ) : '' );
+		$end      = Schedule::local_to_ts( isset( $_POST['end'] ) ? sanitize_text_field( wp_unslash( $_POST['end'] ) ) : '' );
+		// phpcs:enable
+		$t = Templates::get( $template );
+		if ( ! $t || ! isset( self::MODES[ $mode ] ) ) {
+			$this->back( 'status', 'error', 'Ungültige Auswahl.' );
+		}
+		if ( 'off' !== $mode && ! in_array( $mode, (array) $t['manifest']['modes'], true ) ) {
+			$this->back( 'status', 'error', sprintf( 'Das Template „%s“ unterstützt diesen Modus nicht.', $t['manifest']['name'] ) );
+		}
+		if ( $start && $end && $end <= $start ) {
+			$this->back( 'status', 'error', 'Das Ende muss nach dem Start liegen.' );
+		}
+		$old = Settings::all();
+		Settings::update( array( 'template' => $template, 'scope' => $scope, 'start' => $start, 'end' => $end ) );
+		if ( $old['mode'] !== $mode ) {
+			Gate::instance()->switch_mode( $mode, 'manuell' );
+		} else {
+			Log::add( 'status', sprintf( 'Einstellungen gespeichert (Template %s, Bereich %s)', $template, $scope ) );
+			Gate::instance()->tick();
+		}
+		$this->back( 'status', 'success', 'Gespeichert.' );
+	}
+
+	/** Inhalte speichern (Redaktion). */
+	public function handle_save_content() {
+		$this->guard( 'fgc_save_content', Plugin::CAP_CONTENT );
+		$id = isset( $_POST['template'] ) ? sanitize_key( wp_unslash( $_POST['template'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$t  = Templates::get( $id );
+		if ( ! $t ) {
+			$this->back( 'inhalte', 'error', 'Template nicht gefunden.' );
+		}
+		$in  = isset( $_POST['f'] ) && is_array( $_POST['f'] ) ? wp_unslash( $_POST['f'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- je Feldtyp in Engine::clean_value bereinigt.
+		$out = array();
+		foreach ( (array) $t['manifest']['fields'] as $f ) {
+			if ( array_key_exists( $f['key'], $in ) ) {
+				$raw = $in[ $f['key'] ];
+				if ( 'richtext' === $f['type'] ) {
+					$raw = wp_kses_post( (string) $raw );
+				}
+				$out[ $f['key'] ] = Engine::clean_value( $f, is_array( $raw ) ? '' : $raw );
+			}
+		}
+		$values        = (array) Settings::get( 'values' );
+		$values[ $id ] = $out;
+		Settings::update( array( 'values' => $values ) );
+		Cache::flush();
+		Log::add( 'content', 'Inhalte von „' . $t['manifest']['name'] . '“ geändert' );
+		$this->back( 'inhalte', 'success', 'Inhalte gespeichert.' );
+	}
+
+	/** Zugang speichern. */
+	public function handle_save_access() {
+		$this->guard( 'fgc_save_access', 'manage_options' );
+		// phpcs:disable WordPress.Security.NonceVerification
+		$roles = isset( $_POST['roles'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['roles'] ) ) : array();
+		$roles = array_values( array_intersect( $roles, array_keys( wp_roles()->get_names() ) ) );
+		$ips   = isset( $_POST['ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ips'] ) ) : '';
+		$paths = array();
+		foreach ( preg_split( '/\R/', isset( $_POST['allow_paths'] ) ? sanitize_textarea_field( wp_unslash( $_POST['allow_paths'] ) ) : '' ) as $p ) {
+			$p = trim( $p );
+			if ( preg_match( '#^/[A-Za-z0-9_\-./%]*$#', $p ) && '/' !== $p ) {
+				$paths[] = $p; // „/“ allein würde alles freigeben.
+			}
+		}
+		// phpcs:enable
+		Settings::update( array( 'roles' => $roles, 'ips' => $ips, 'allow_paths' => implode( "\n", array_unique( $paths ) ) ) );
+		Log::add( 'access', 'Zugang geändert' );
+		$this->back( 'zugang', 'success', 'Gespeichert.' );
+	}
+
+	/** Neuer Vorschau-Schlüssel. */
+	public function handle_new_token() {
+		$this->guard( 'fgc_new_token', 'manage_options' );
+		Settings::update( array( 'preview_token' => Settings::new_token() ) );
+		Log::add( 'access', 'Neuer Vorschau-Link erzeugt' );
+		$this->back( 'zugang', 'success', 'Neuer Vorschau-Link erzeugt – der alte gilt nicht mehr.' );
+	}
+
+	/** Template hochladen / importieren. */
+	public function handle_upload() {
+		$this->guard( 'fgc_upload', 'manage_options' );
+		if ( ! $this->can_manage_templates() ) {
+			wp_die( 'Keine Berechtigung.', 403 );
+		}
+		$file = isset( $_FILES['paket'] ) ? $_FILES['paket'] : null; // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput
+		if ( ! $file || UPLOAD_ERR_OK !== (int) $file['error'] || ! is_uploaded_file( $file['tmp_name'] ) ) {
+			$this->back( 'templates', 'error', 'Upload fehlgeschlagen.' );
+		}
+		$r = Package::install( $file['tmp_name'], Templates::upload_root() );
+		if ( ! $r['ok'] ) {
+			$this->back( 'templates', 'error', 'Paket abgelehnt: ' . $r['error'] );
+		}
+		$id  = $r['manifest']['id'];
+		$msg = sprintf( 'Template „%s“ %s installiert.', $r['manifest']['name'], $r['manifest']['version'] );
+		if ( is_array( $r['values'] ) ) {
+			$values = $r['values'];
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			foreach ( $r['images'] as $key => $path ) {
+				$copy = wp_tempnam( basename( $path ) );
+				copy( $path, $copy );
+				$att = media_handle_sideload( array( 'name' => $id . '-' . basename( $path ), 'tmp_name' => $copy ), 0 );
+				$values[ $key ] = is_wp_error( $att ) ? 0 : (int) $att;
+			}
+			$clean = array();
+			foreach ( (array) $r['manifest']['fields'] as $f ) {
+				if ( array_key_exists( $f['key'], $values ) ) {
+					$clean[ $f['key'] ] = Engine::clean_value( $f, $values[ $f['key'] ] );
+				}
+			}
+			$all        = (array) Settings::get( 'values' );
+			$all[ $id ] = $clean;
+			Settings::update( array( 'values' => $all ) );
+			Package::rrmdir( $r['dir'] . '/' . rtrim( Package::VALUES_DIR, '/' ) );
+			@unlink( $r['dir'] . '/values.json' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+			$msg .= ' Inhalte und ' . count( $r['images'] ) . ' Bild(er) übernommen.';
+		}
+		Cache::flush();
+		Log::add( 'template', $msg );
+		$this->back( 'templates', 'success', $msg );
+	}
+
+	/** Template exportieren (ZIP-Download). */
+	public function handle_export() {
+		$this->guard( 'fgc_export', 'manage_options' );
+		if ( ! $this->can_manage_templates() ) {
+			wp_die( 'Keine Berechtigung.', 403 );
+		}
+		$t = Templates::get( isset( $_GET['id'] ) ? sanitize_key( wp_unslash( $_GET['id'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! $t ) {
+			wp_die( 'Template nicht gefunden.' );
+		}
+		$with   = ! empty( $_GET['with_values'] ); // phpcs:ignore WordPress.Security.NonceVerification
+		$id     = $t['manifest']['id'];
+		$values = null;
+		$images = array();
+		if ( $with ) {
+			$values = (array) ( Settings::get( 'values' )[ $id ] ?? array() );
+			foreach ( (array) $t['manifest']['fields'] as $f ) {
+				if ( 'image' === $f['type'] && ! empty( $values[ $f['key'] ] ) ) {
+					$path = get_attached_file( (int) $values[ $f['key'] ] );
+					if ( $path ) {
+						$images[ $f['key'] ] = $path;
+					}
+				}
+			}
+		}
+		$zip = wp_tempnam( $id . '.zip' );
+		Package::export( $t['dir'], $zip, $values, $images );
+		nocache_headers();
+		header( 'Content-Type: application/zip' );
+		header( 'Content-Disposition: attachment; filename="' . $id . ( $with ? '-mit-inhalten' : '' ) . '-' . sanitize_file_name( $t['manifest']['version'] ) . '.zip"' );
+		header( 'Content-Length: ' . filesize( $zip ) );
+		readfile( $zip ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		@unlink( $zip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+		exit;
+	}
+
+	/** Hochgeladenes Template löschen. */
+	public function handle_delete() {
+		$this->guard( 'fgc_delete', 'manage_options' );
+		if ( ! $this->can_manage_templates() ) {
+			wp_die( 'Keine Berechtigung.', 403 );
+		}
+		$id = isset( $_GET['id'] ) ? sanitize_key( wp_unslash( $_GET['id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( $id === Settings::get( 'template' ) && 'off' !== Settings::get( 'mode' ) ) {
+			$this->back( 'templates', 'error', 'Das aktive Template kann nicht gelöscht werden, solange der Vorhang an ist.' );
+		}
+		$ok = Templates::delete( $id );
+		if ( $ok ) {
+			Log::add( 'template', 'Template „' . $id . '“ gelöscht' );
+		}
+		$this->back( 'templates', $ok ? 'success' : 'error', $ok ? 'Template gelöscht.' : 'Nicht löschbar.' );
+	}
+
+	/* ---------------- Hilfen ---------------- */
+
+	/**
+	 * Nonce + Recht prüfen.
+	 *
+	 * @param string $action Nonce-Aktion.
+	 * @param string $cap    Recht.
+	 */
+	private function guard( $action, $cap ) {
+		if ( ! current_user_can( $cap ) ) {
+			wp_die( 'Keine Berechtigung.', 403 );
+		}
+		check_admin_referer( $action );
+	}
+
+	/**
+	 * Zurück zur Seite mit Meldung.
+	 *
+	 * @param string $tab  Tab.
+	 * @param string $type success|error.
+	 * @param string $msg  Meldung.
+	 */
+	private function back( $tab, $type, $msg ) {
+		set_transient( 'fgc_notice_' . get_current_user_id(), array( $type, $msg ), 60 );
+		wp_safe_redirect( $this->url( $tab ) );
+		exit;
+	}
+
+	/**
+	 * URL eines Tabs.
+	 *
+	 * @param string $tab Tab.
+	 * @return string
+	 */
+	private function url( $tab ) {
+		return admin_url( 'admin.php?page=' . self::SLUG . '&tab=' . $tab );
+	}
+}

@@ -31,6 +31,7 @@ foreach ( $soll_modi as $id => $modi ) {
 	ok( false !== strpos( $html, 'https://x.test/t/style.css' ) && false !== strpos( $html, 'https://x.test/t/script.js' ), 'style.css + script.js eingebunden' );
 	ok( false === stripos( $html, 'fonts.googleapis' ) && false === stripos( $html, '//cdn' ), 'keine externen Ressourcen' );
 	ok( is_file( "$root/$id/script.js" ), 'script.js vorhanden' );
+	ok( (bool) preg_match( '/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/', (string) file_get_contents( "$root/$id/style.css" ) ), 'hidden-Attribut wird von display-Regeln nicht überstimmt (Countdown ohne Datum unsichtbar)' );
 }
 
 echo "Funktionen:\n";

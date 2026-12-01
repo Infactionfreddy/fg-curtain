@@ -1,7 +1,7 @@
 {
   "id": "wartung",
   "name": "Wartungsarbeiten",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "FG Production",
   "modes": [
     "maintenance"
@@ -23,6 +23,11 @@
       "key": "logo",
       "type": "image",
       "label": "Logo"
+    },
+    {
+      "key": "logo_dunkel",
+      "type": "image",
+      "label": "Logo für dunklen Modus (optional)"
     },
     {
       "key": "hintergrund",

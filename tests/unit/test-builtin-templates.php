@@ -35,6 +35,12 @@ foreach ( $soll_modi as $id => $modi ) {
 }
 
 echo "Funktionen:\n";
+foreach ( array_keys( $soll_modi ) as $id ) {
+	$m = json_decode( (string) file_get_contents( "$root/$id/template.json" ), true );
+	$h = Engine::render( (string) file_get_contents( "$root/$id/index.html" ), $m, array( 'logo' => 3, 'logo_dunkel' => 3 ), $sys );
+	ok( (bool) preg_match( '#<source srcset="https://x\.test/bild\.webp" media="\(prefers-color-scheme: dark\)">#', $h ), "$id: Logo für dunklen Modus" );
+	ok( false === strpos( Engine::render( (string) file_get_contents( "$root/$id/index.html" ), $m, array( 'logo' => 3 ), $sys ), '<source' ), "$id: ohne Dunkel-Logo kein <source>" );
+}
 $mw = json_decode( (string) file_get_contents( "$root/wartung/template.json" ), true );
 $hw = (string) file_get_contents( "$root/wartung/index.html" );
 ok( false !== strpos( Engine::render( $hw, $mw, array( 'fortschritt' => 40 ), $sys ), '40%' ), 'Wartung: Fortschritt 40 → „40%“' );

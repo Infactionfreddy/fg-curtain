@@ -11,7 +11,7 @@
 <body class="modus-{{mode}}{{#hintergrund}} mit-bild{{/hintergrund}}">
 	{{#hintergrund}}<div class="hintergrund" style="background-image:url('{{hintergrund}}')"></div>{{/hintergrund}}
 	<main class="karte">
-		{{#logo}}<img class="logo" src="{{logo}}" alt="{{site_name}}">{{/logo}}
+		{{#logo}}<picture>{{#logo_dunkel}}<source srcset="{{logo_dunkel}}" media="(prefers-color-scheme: dark)">{{/logo_dunkel}}<img class="logo" src="{{logo}}" alt="{{site_name}}"></picture>{{/logo}}
 		<p class="kicker">Wartungsarbeiten</p>
 		<h1>{{titel}}</h1>
 		{{#text}}<p class="text">{{text}}</p>{{/text}}

@@ -69,6 +69,12 @@ try {
 	const kunde = await ctx();
 	await login(kunde, 'fgc-kunde', KPASS);
 	r = await get(kunde, '/'); check(r.status === 503, 'angemeldeter Kunde → Sperrseite', r.status);
+	r = await get(kunde, '/wp-json/wp/v2/posts'); check(r.status === 503, 'angemeldeter Kunde ohne REST-Nonce → REST gesperrt', r.status);
+	const restNonce = await ap.evaluate(() => (window.wpApiSettings && window.wpApiSettings.nonce) || '');
+	await ap.goto(BASE + '/wp-admin/');
+	const n2 = await ap.evaluate(() => (window.wpApiSettings && window.wpApiSettings.nonce) || '');
+	r = await get(admin, '/wp-json/wp/v2/pages?per_page=1', { headers: { 'X-WP-Nonce': n2 || restNonce } });
+	check(r.status === 200, 'Admin mit REST-Nonce (Editor) → REST frei', r.status);
 
 	console.log('Vorschau-Link:');
 	const vor = await ctx();

@@ -51,7 +51,9 @@ class Gate {
 		}
 		add_action( 'init', array( $this, 'on_init' ), 1 );
 		add_action( 'template_redirect', array( $this, 'maybe_gate' ), 0 );
-		add_filter( 'rest_authentication_errors', array( $this, 'rest_gate' ), 99 );
+		// Nach WordPress' eigener Cookie-/Nonce-Prüfung (Priorität 100): Wer per Cookie ohne gültige REST-Nonce kommt, ist dann
+		// schon abgemeldet und wird wie ein Gast behandelt – sonst könnten angemeldete Kunden Inhalte über /wp-json/ lesen.
+		add_filter( 'rest_authentication_errors', array( $this, 'rest_gate' ), 110 );
 		add_action( 'admin_bar_menu', array( $this, 'admin_bar' ), 100 );
 		add_action( 'fgc_hourly', array( $this, 'tick' ) );
 	}

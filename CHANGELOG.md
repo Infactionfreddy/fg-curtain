@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2 – 2026-12-01
+
+- **Sicherheit:** Die REST-Sperre läuft jetzt nach der WordPress-eigenen Cookie-/Nonce-Prüfung. Vorher konnten angemeldete Nutzer ohne Durchlass-Rolle (z. B. Kunden) während einer Sperre veröffentlichte Inhalte über `/wp-json/` abrufen.
+
 ## 1.0.1 – 2026-12-01
 
 - Templates 1.1.0: optionales Feld „Logo für dunklen Modus“ (dunkle Logos waren im Dunkelmodus kaum sichtbar).

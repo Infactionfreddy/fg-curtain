@@ -13,7 +13,7 @@ FGC_DEBUG_LOG=/pfad/zu/wp-content/debug.log \
 node tests/e2e/curtain.mjs
 ```
 
-Geprüft (37 Prüfungen): Wartung 503 + Retry-After + nicht cachebar · Login/REST/Webhooks · Admin + Adminleiste · angemeldeter
+Geprüft (39 Prüfungen): Wartung 503 + Retry-After + nicht cachebar · Login/REST/Webhooks · Admin + Adminleiste · REST nur mit gültiger Nonce · angemeldeter
 Kunde sieht Sperrseite · Vorschau-Link inkl. Schlüsselwechsel · IP-Liste · „nur Shop“ mit und ohne WooCommerce · geplantes Ende
 schaltet selbst ab (Cache-Zustand + Protokoll) · Redaktion: nur Inhalte, maskierte Ausgabe, kein Moduswechsel · Upload mit PHP
 abgelehnt, gültiges Paket installiert · keine PHP-Meldungen aus fg-curtain.

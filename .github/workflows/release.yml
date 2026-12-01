@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version ohne „v“ (muss im Plugin-Header stehen, z. B. 1.0.1)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Nur testen: bauen, signieren, attestieren – kein Tag, kein Release'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Paket bauen, signieren, veröffentlichen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # Release anlegen
+      id-token: write        # Build-Provenance (Sigstore)
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Nur von main veröffentlichen
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases nur vom Branch main"
+          exit 1
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          extensions: sodium, openssl, mbstring
+          coverage: none
+          tools: none
+      - name: Version prüfen
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then V="$INPUT_VERSION"; else V="${GITHUB_REF_NAME#v}"; fi
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Ungültige Version: $V"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN" != "true" ] && git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null 2>&1; then echo "::error::Tag v$V existiert bereits"; exit 1; fi
+          grep -q "Version:           $V" fg-curtain.php || { echo "::error::Tag v$V passt nicht zum Plugin-Header"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Unit-Tests
+        run: bin/test.sh
+      - name: ZIP bauen und mit Ed25519 signieren
+        env:
+          FGC_SIGNING_KEY: ${{ secrets.FGC_SIGNING_KEY }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          test -n "$FGC_SIGNING_KEY" || { echo "::error::Secret FGC_SIGNING_KEY fehlt – ohne Signatur akzeptiert das Plugin kein Update."; exit 1; }
+          bin/build-release.sh "$V"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/fg-curtain-${{ steps.v.outputs.version }}.zip
+      - name: GitHub-Release anlegen
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          awk -v v="$V" '$0 ~ "^## \\[?"v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+          printf '\nRequires at least: 6.2\nRequires PHP: 7.4\n\nDas Paket ist mit Ed25519 signiert (fg-curtain-%s.zip.sig) und wird von FG Curtain vor der Installation geprüft.\n' "$V" >> notes.md
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            gh release create "v$V" dist/* --title "FG Curtain $V" --notes-file notes.md --target "$GITHUB_SHA"
+          else
+            gh release create "v$V" dist/* --title "FG Curtain $V" --notes-file notes.md --verify-tag
+          fi

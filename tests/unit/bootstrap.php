@@ -10,6 +10,10 @@ error_reporting( E_ALL );
 ini_set( 'display_errors', '1' );
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'FGC_TESTING', true );
+define( 'HOUR_IN_SECONDS', 3600 );
+define( 'DAY_IN_SECONDS', 86400 );
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'FGC_VERSION', 'test' );
 
 $GLOBALS['fgc_opts']   = array();
 $GLOBALS['fgc_fehler'] = 0;
@@ -86,7 +90,15 @@ function wp_timezone() {
 function __( $t, $d = null ) {
 	return $t;
 }
-function apply_filters( $hook, $value ) {
+function add_filter( $hook, $cb ) {
+	$GLOBALS['fgc_filters'][ $hook ][] = $cb;
+}
+function add_action( $hook, $cb ) {
+}
+function apply_filters( $hook, $value, ...$args ) {
+	foreach ( $GLOBALS['fgc_filters'][ $hook ] ?? array() as $cb ) {
+		$value = $cb( $value, ...$args );
+	}
 	return $value;
 }
 function do_action( $hook, ...$args ) {

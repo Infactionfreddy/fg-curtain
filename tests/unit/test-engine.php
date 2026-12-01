@@ -63,6 +63,12 @@ gleich( $r( '{{#social}}A{{/social}}', array( 'social' => true ) ), 'A', 'toggle
 gleich( $r( '[{{#text}}<p>{{text}}</p>{{/text}}]' ), '[]', 'leeres textarea → Abschnitt weg' );
 gleich( $r( '{{#fortschritt}}<b>{{fortschritt}}%</b>{{/fortschritt}}', array( 'fortschritt' => 0 ) ), '', 'number 0 → Abschnitt weg' );
 gleich( $r( '{{#fortschritt}}<b>{{fortschritt}}%</b>{{/fortschritt}}', array( 'fortschritt' => 40 ) ), '<b>40%</b>', 'number 40 → 40%' );
+gleich( $r( '{{^text}}in Kürze{{/text}}' ), 'in Kürze', 'umgekehrter Abschnitt: leer → Inhalt' );
+gleich( $r( '{{^text}}in Kürze{{/text}}', array( 'text' => 'x' ) ), '', 'umgekehrter Abschnitt: gefüllt → weg' );
+gleich( $r( '{{#start}}{{start}}{{/start}}{{^start}}{{ende}}{{/start}}' ), '', 'Datum-Rückfall: ohne start und ende → leer' );
+gleich( Engine::render( '{{#start}}{{start}}{{/start}}{{^start}}{{ende}}{{/start}}', $m, array(), array_merge( $sys, array( 'ende' => '2026-12-15T17:00:00+00:00' ) ) ), '2026-12-15T17:00:00+00:00', 'Datum-Rückfall auf ende' );
+gleich( $r( '{{^logo}}<img src="{{asset:logo.webp}}">{{/logo}}' ), '<img src="https://shop.test/wp-content/uploads/fg-curtain/t/logo.webp">', 'ohne Bild → Paket-Logo' );
+gleich( $r( '{{^social}}A{{/social}}', array( 'social' => true ) ), '', 'umgekehrt bei toggle an → weg' );
 gleich( $r( '{{gibtsnicht}}' ), '', 'unbekannter Platzhalter → leer' );
 gleich( $r( '{{{titel}}}', array( 'titel' => '<b>' ) ), '&lt;b&gt;', 'dreifache Klammern ebenfalls maskiert' );
 gleich( $r( '{{titel}}' ), 'Bald da', 'Default aus dem Manifest' );

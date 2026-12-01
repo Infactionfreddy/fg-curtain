@@ -2,7 +2,7 @@
 /**
  * Template-Engine: Feldwerte bereinigen und in HTML einsetzen – jeder Platzhalter typgerecht maskiert, es gibt keine Rohausgabe.
  *
- * Platzhalter: {{feld}}, {{#feld}}…{{/feld}} (nur wenn gefüllt/an), Systemwerte {{site_name}} {{site_url}} {{login_url}} {{mode}}
+ * Platzhalter: {{feld}}, {{#feld}}…{{/feld}} (nur wenn gefüllt/an), {{^feld}}…{{/feld}} (nur wenn leer/aus), Systemwerte {{site_name}} {{site_url}} {{login_url}} {{mode}}
  * {{ende}} {{year}} {{asset:pfad}}. JavaScript-Daten als window.FGC vor </head>.
  *
  * @package FGCurtain
@@ -84,9 +84,10 @@ class Engine {
 		// 1) Abschnitte (verschachtelt bis Tiefe 5), 2) Platzhalter in einem Durchgang – eingesetzte Werte werden nie erneut ausgewertet.
 		for ( $i = 0; $i < 5; $i++ ) {
 			$next = preg_replace_callback(
-				'/\{\{#\s*([a-z0-9_]+)\s*\}\}(.*?)\{\{\/\s*\1\s*\}\}/s',
+				'/\{\{([#^])\s*([a-z0-9_]+)\s*\}\}(.*?)\{\{\/\s*\2\s*\}\}/s',
 				static function ( $m ) use ( $data, $system ) {
-					return self::truthy( $m[1], $data, $system ) ? $m[2] : '';
+					$an = self::truthy( $m[2], $data, $system );
+					return ( '^' === $m[1] ? ! $an : $an ) ? $m[3] : ''; // {{^feld}} = nur wenn leer/aus.
 				},
 				$html
 			);

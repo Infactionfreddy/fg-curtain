@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 – 2026-12-01
+
+- Template-Sprache: umgekehrte Abschnitte `{{^feld}}…{{/feld}}` – Inhalt nur, wenn das Feld leer bzw. aus ist (Rückfälle wie „Paket-Logo, solange kein eigenes gewählt ist“ oder „in Kürze“ ohne Datum).
+
 ## 1.0.2 – 2026-12-01
 
 - **Sicherheit:** Die REST-Sperre läuft jetzt nach der WordPress-eigenen Cookie-/Nonce-Prüfung. Vorher konnten angemeldete Nutzer ohne Durchlass-Rolle (z. B. Kunden) während einer Sperre veröffentlichte Inhalte über `/wp-json/` abrufen.

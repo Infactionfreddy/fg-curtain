@@ -4,12 +4,15 @@ Tags: maintenance, coming soon, woocommerce, countdown, wartungsmodus
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Wartungsmodus, Coming soon und Shop-Eröffnung als theme-unabhängige Sperrseite aus importierbaren Template-Paketen.
 
 == Changelog ==
+
+= 1.1.0 =
+* Templates: umgekehrte Abschnitte {{^feld}}…{{/feld}} (nur wenn leer/aus) – z. B. Paket-Logo als Rückfall, „in Kürze“ ohne Datum.
 
 = 1.0.2 =
 * Sicherheit: REST-Sperre greift jetzt nach der WordPress-eigenen Cookie-/Nonce-Prüfung – angemeldete Kunden ohne gültige REST-Nonce können während der Sperre keine Inhalte mehr über /wp-json/ lesen.

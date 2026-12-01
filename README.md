@@ -13,6 +13,11 @@ theme-unabhängig, zeitgesteuert, mit Countdown. Die Sperrseiten kommen aus **im
 Login, Admin, Cron, REST für Angemeldete und Zahlungs-Webhooks bleiben immer erreichbar. Durchlass zusätzlich für
 einstellbare Rollen, per geheimem Vorschau-Link oder IP-Liste.
 
+## Template-Sprache
+
+`{{feld}}` (immer maskiert) · `{{#feld}}…{{/feld}}` nur wenn gefüllt/an · `{{^feld}}…{{/feld}}` nur wenn leer/aus · `{{asset:pfad}}` Datei im Paket ·
+Systemwerte `{{site_name}} {{site_url}} {{login_url}} {{mode}} {{ende}} {{year}}` · alle Werte zusätzlich als `window.FGC` für JavaScript.
+
 ## Notfall
 
 ```php

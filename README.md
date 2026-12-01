@@ -26,4 +26,3 @@ for t in tests/unit/test-*.php; do php "$t" || break; done   # Unit-Tests
 node tests/e2e/curtain.mjs                                   # E2E gegen eine laufende Instanz (siehe tests/e2e/README.md)
 ```
 
-Design: `docs/superpowers/specs/2026-12-01-fg-curtain-design.md` · Plan: `docs/superpowers/plans/2026-12-01-fg-curtain.md`

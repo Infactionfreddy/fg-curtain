@@ -1,0 +1,56 @@
+name: Sicherheit
+
+# Gleiche Datei in den eigenen Repos ohne eigene Sicherheitsprüfung (Shop, FG Curtain, Royals Consent).
+# Pull-Request: rot bei NEUEN Semgrep-Funden gegenüber main und bei Geheimnissen. main/wöchentlich: voller Bericht im Protokoll.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php-lint:
+    name: PHP-Syntax (8.4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+      - run: git ls-files -z '*.php' | xargs -0 -r -n1 php -l > /dev/null && echo "Syntax in Ordnung"
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Neue Funde (Pull-Request) bzw. Bericht (main, wöchentlich)
+        env:
+          BASIS: ${{ github.base_ref }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          set -- --config p/php --config p/phpcs-security-audit --exclude vendor --exclude node_modules --exclude mockup --exclude docs --metrics off
+          if [ -n "$BASIS" ]; then
+            git fetch -q origin "$BASIS"
+            semgrep scan "$@" --baseline-commit "$(git merge-base "origin/$BASIS" HEAD)" --error
+          else
+            semgrep scan "$@" || true
+          fi
+
+  gitleaks:
+    name: Geheimnisse (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --no-banner --redact

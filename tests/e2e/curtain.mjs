@@ -82,6 +82,7 @@ try {
 	await vp.goto(BASE + '/?fgc-vorschau=' + token);
 	check(!vp.url().includes('fgc-vorschau'), 'Token aus der Adresse entfernt', vp.url());
 	r = await get(vor, '/'); check(r.status === 200 && !r.body.includes('Wir sind gleich zurück'), 'mit Vorschau-Cookie → Website', r.status);
+	check(/no-store/.test(r.headers['cache-control'] || ''), 'durchgelassene Seite nicht cachebar (sonst sehen alle sie)', r.headers['cache-control']);
 	php('FGCurtain\\Settings::update(array("preview_token" => FGCurtain\\Settings::new_token()));');
 	r = await get(vor, '/'); check(r.status === 503, 'neuer Schlüssel → altes Cookie ungültig', r.status);
 	r = await get(await ctx(), '/?fgc-vorschau=falsch'); check(r.status === 503, 'falscher Schlüssel → Sperrseite', r.status);

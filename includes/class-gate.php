@@ -124,6 +124,11 @@ class Gate {
 		}
 		$s['mode'] = $mode;
 		if ( 'pass' === Access::decide( $this->context( false ), $s ) ) {
+			// Durchgelassen (Vorschau, IP, Admin): nie in den Seiten-Cache, sonst sehen danach alle die echte Seite.
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+			nocache_headers();
 			return;
 		}
 		$this->serve( $mode, $s );

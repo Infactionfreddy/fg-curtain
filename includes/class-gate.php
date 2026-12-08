@@ -316,7 +316,7 @@ class Gate {
 		$bar->add_node(
 			array(
 				'id'    => 'fgc-status',
-				'title' => 'Vorhang: ' . $names[ $mode ] . ' aktiv',
+				'title' => 'Wartungsmodus: ' . $names[ $mode ] . ' aktiv',
 				'href'  => admin_url( 'options-general.php?page=' . \FGCurtain\Admin::SLUG ),
 				'meta'  => array(
 					'title' => 'Besucher sehen die Sperrseite',

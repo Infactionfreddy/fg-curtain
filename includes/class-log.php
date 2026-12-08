@@ -34,7 +34,7 @@ class Log {
 		);
 		update_option( self::OPTION, array_slice( $log, -self::MAX ), false );
 		if ( class_exists( '\FGShield\Log' ) ) {
-			\FGShield\Log::add( 'fg_curtain', 'Vorhang: ' . $message, array( 'severity' => \FGShield\Log::INFO ) );
+			\FGShield\Log::add( 'fg_curtain', 'Wartungsmodus: ' . $message, array( 'severity' => \FGShield\Log::INFO ) );
 		}
 	}
 

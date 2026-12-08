@@ -1,6 +1,6 @@
 <?php
 /**
- * Verwaltung „Vorhang“: Status, Inhalte (Redaktion), Templates, Zugang.
+ * Verwaltung „Wartungsmodus“: Status, Inhalte (Redaktion), Templates, Zugang.
  *
  * Rechte: Inhalte + Vorschau → fgc_edit_content; alles andere → manage_options;
  * Templates hochladen/exportieren/löschen in Multisite nur Super-Admins.
@@ -192,7 +192,7 @@ class Admin {
 		echo class_exists( 'WooCommerce' ) ? '' : '<p class="description">Nur mit WooCommerce verfügbar.</p>';
 		echo '</fieldset></td></tr>';
 		printf( '<tr><th scope="row"><label for="fgc-start">Start</label></th><td><input type="datetime-local" id="fgc-start" name="start" value="%s"> <span class="description">leer = sofort</span></td></tr>', esc_attr( Schedule::ts_to_local( (int) $s['start'] ) ) );
-		printf( '<tr><th scope="row"><label for="fgc-end">Ende</label></th><td><input type="datetime-local" id="fgc-end" name="end" value="%s"> <span class="description">leer = bis zum Abschalten; danach schaltet sich der Vorhang selbst ab (Zeitzone: %s)</span></td></tr>', esc_attr( Schedule::ts_to_local( (int) $s['end'] ) ), esc_html( wp_timezone_string() ) );
+		printf( '<tr><th scope="row"><label for="fgc-end">Ende</label></th><td><input type="datetime-local" id="fgc-end" name="end" value="%s"> <span class="description">leer = bis zum Abschalten; danach schaltet sich der Wartungsmodus selbst ab (Zeitzone: %s)</span></td></tr>', esc_attr( Schedule::ts_to_local( (int) $s['end'] ) ), esc_html( wp_timezone_string() ) );
 		echo '</table>';
 		submit_button( 'Speichern' );
 		echo '</form><h2>Protokoll</h2><table class="widefat striped fgc-log"><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>';
@@ -524,7 +524,7 @@ class Admin {
 		}
 		$id = isset( $_GET['id'] ) ? sanitize_key( wp_unslash( $_GET['id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( $id === Settings::get( 'template' ) && 'off' !== Settings::get( 'mode' ) ) {
-			$this->back( 'templates', 'error', 'Das aktive Template kann nicht gelöscht werden, solange der Vorhang an ist.' );
+			$this->back( 'templates', 'error', 'Das aktive Template kann nicht gelöscht werden, solange der Wartungsmodus an ist.' );
 		}
 		$ok = Templates::delete( $id );
 		if ( $ok ) {

@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/includes/uebernahme.php';
 
 // Wächter: Alte Kopie „fg-curtain“ noch geladen (gleiche Klassen): still bleiben, beim Aktivieren bzw. im Admin übernehmen.
-if ( defined( 'FGC_VERSION' ) && FGC_DIR !== __DIR__ ) {
+if ( defined( 'FGC_VERSION' ) && FGC_DIR !== __DIR__ . '/' ) {
 	$fgc_uebernahme = static function () {
 		wp_plugin_uebernahme( 'fg-curtain' );
 	};

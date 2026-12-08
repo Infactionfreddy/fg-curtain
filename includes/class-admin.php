@@ -76,10 +76,10 @@ class Admin {
 		if ( 'admin.php' !== $GLOBALS['pagenow'] ) {
 			return;
 		}
-		if ( ! isset( $_GET['page'] ) || 'fg-curtain' !== $_GET['page'] ) {
+		if ( ! isset( $_GET['page'] ) || 'fg-curtain' !== sanitize_key( wp_unslash( $_GET['page'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nur Weiterleitung
 			return;
 		}
-		wp_safe_redirect( admin_url( 'options-general.php?' . $_SERVER['QUERY_STRING'] ) );
+		wp_safe_redirect( admin_url( 'options-general.php?' . ( isset( $_SERVER['QUERY_STRING'] ) ? wp_unslash( $_SERVER['QUERY_STRING'] ) : '' ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- wp_safe_redirect bereinigt, Ziel ist immer admin_url
 		exit;
 	}
 
@@ -113,6 +113,7 @@ class Admin {
 		$mode = in_array( Settings::get( 'mode' ), (array) $t['manifest']['modes'], true ) ? Settings::get( 'mode' ) : $t['manifest']['modes'][0];
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
+		// nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Engine maskiert jeden Wert selbst
 		echo Gate::instance()->render( $t, $mode, Settings::all() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Engine maskiert.
 		exit;
 	}
@@ -510,8 +511,11 @@ class Admin {
 		nocache_headers();
 		header( 'Content-Type: application/zip' );
 		header( 'Content-Disposition: attachment; filename="' . $id . ( $with ? '-mit-inhalten' : '' ) . '-' . sanitize_file_name( $t['manifest']['version'] ) . '.zip"' );
+		// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- $zip kommt aus wp_tempnam(), nicht aus der Eingabe
 		header( 'Content-Length: ' . filesize( $zip ) );
+		// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- siehe oben
 		readfile( $zip ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- siehe oben
 		@unlink( $zip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 		exit;
 	}

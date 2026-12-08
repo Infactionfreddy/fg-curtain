@@ -1,0 +1,37 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Constant FGC_URL not found\.$#'
+			identifier: constant.notFound
+			count: 3
+			path: includes/class-admin.php
+
+		-
+			message: '#^Constant COOKIEPATH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: includes/class-gate.php
+
+		-
+			message: '#^Function is_account_page not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/class-gate.php
+
+		-
+			message: '#^Function is_cart not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/class-gate.php
+
+		-
+			message: '#^Function is_checkout not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: includes/class-gate.php
+
+		-
+			message: '#^Constant FGC_URL not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: includes/class-templates.php

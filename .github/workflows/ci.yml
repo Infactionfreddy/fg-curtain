@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '0 5 * * 1'   # wöchentlich: neue Semgrep-Regeln finden auch alten Code
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -33,3 +36,60 @@ jobs:
         with:
           node-version: '22'
       - run: for f in assets/js/*.js templates/*/script.js; do if [ -f "$f" ]; then node --check "$f" || exit 1; fi; done
+
+  # Fehlerprüfung wie in den anderen WP-Plugins (Grenze: .github/phpcs-grenze.txt, Baseline: phpstan-baseline.neon)
+  wpcs:
+    name: Sicherheitsregeln (WPCS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: cs2pr
+      - name: Escaping, Nonces, Eingaben, SQL, Weiterleitungen
+        run: |
+          composer global config --no-interaction allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+          composer global require --quiet --no-interaction wp-coding-standards/wpcs:3.4.1
+          phpcs="$(composer global config home 2>/dev/null)/vendor/bin/phpcs"
+          regeln=WordPress.Security.EscapeOutput,WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput,WordPress.Security.SafeRedirect,WordPress.DB.PreparedSQL,WordPress.DB.PreparedSQLPlaceholders
+          set -- --standard=WordPress --sniffs="$regeln" --extensions=php --ignore='*/vendor/*,*/tests/*' -q .
+          "$phpcs" "$@" --report=checkstyle | cs2pr --graceful-warnings || true
+          n=$("$phpcs" "$@" --report=json | jq '.totals.errors + .totals.warnings')
+          grenze=$(cat .github/phpcs-grenze.txt)
+          echo "Funde: $n, Grenze: $grenze"
+          if [ "$n" -gt "$grenze" ]; then echo "::error::$n Funde der Sicherheitsregeln, erlaubt sind $grenze. Neue Funde oben beheben."; exit 1; fi
+          if [ "$n" -lt "$grenze" ]; then echo "::notice::Nur noch $n Funde – .github/phpcs-grenze.txt auf $n senken."; fi
+
+  phpstan:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Statische Analyse (Stufe aus phpstan.neon.dist, WordPress-Stubs)
+        run: |
+          composer global config --no-interaction allow-plugins.phpstan/extension-installer true
+          composer global require --quiet --no-interaction phpstan/phpstan:^2.1 szepeviktor/phpstan-wordpress:^2.0 phpstan/extension-installer
+          "$(composer global config home 2>/dev/null)/vendor/bin/phpstan" analyse --no-progress --error-format=github --memory-limit=1G
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fehlersuche (PHP- und WordPress-Sicherheitsregeln)
+        run: semgrep scan --config p/php --config p/phpcs-security-audit --exclude tests --exclude vendor --error --sarif --output semgrep.sarif --metrics off
+      - name: Ergebnis unter Security → Code scanning
+        if: always()
+        continue-on-error: true   # ohne Code scanning (z. B. vor dem Öffentlichstellen): Funde stehen trotzdem im Protokoll
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif

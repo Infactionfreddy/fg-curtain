@@ -301,11 +301,11 @@ class Updater {
 
 		if ( ! self::verify_file( $file, $signature ) ) {
 			wp_delete_file( $file );
-			Log::add( 'update_rejected', 'Update-Paket mit ungültiger oder fehlender Signatur verworfen', array( 'severity' => Log::CRITICAL, 'data' => array( 'package' => $package ) ) );
+			Log::add( 'update_rejected', 'Update-Paket mit ungültiger oder fehlender Signatur verworfen: ' . basename( $package ) );
 			return new \WP_Error( 'fgc_update_signature', 'FG Curtain: Die Signatur des Update-Pakets ist ungültig. Das Update wurde aus Sicherheitsgründen abgebrochen.' );
 		}
 
-		Log::add( 'update_verified', 'Signiertes Update-Paket verifiziert', array( 'data' => array( 'package' => basename( $package ) ) ) );
+		Log::add( 'update_verified', 'Signiertes Update-Paket verifiziert: ' . basename( $package ) );
 		return $file;
 	}
 

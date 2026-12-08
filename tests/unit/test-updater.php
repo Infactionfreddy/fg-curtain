@@ -41,5 +41,19 @@ $GLOBALS['fgc_filters']['fgc_update_public_keys'] = array();
 $k = Updater::PUBLIC_KEYS[0];
 ok( 32 === strlen( base64_decode( $k, true ) ), 'Eingebauter öffentlicher Schlüssel ist ein gültiger Ed25519-Key' );
 gleich( $k, trim( (string) @file_get_contents( getenv( 'HOME' ) . '/.config/fg-curtain/signing.pub' ) ) ?: $k, 'Eingebauter Schlüssel passt zum Signaturschlüssel (falls lokal vorhanden)' );
+
+echo "\nUpdate mit ungültiger Signatur:\n";
+// Nachbildungen: Download liefert ein Paket, die Signatur-Datei ist leer.
+class WP_Error { public $code; public function __construct( $code = '' ) { $this->code = $code; } }
+function is_wp_error( $x ) { return $x instanceof WP_Error; }
+function download_url( $u, $t = 300 ) { $f = tempnam( sys_get_temp_dir(), 'fgc' ); file_put_contents( $f, 'paket' ); return $f; }
+function wp_remote_get( $u, $a = array() ) { return array( 'body' => '' ); }
+function wp_remote_retrieve_body( $r ) { return $r['body']; }
+function wp_delete_file( $f ) { @unlink( $f ); }
+function wp_parse_url( $u, $c = -1 ) { return parse_url( $u, $c ); }
+$paket = $base . 'wp-wartungsmodus-1.2.3.zip';
+$e = null;
+try { $e = Updater::instance()->verified_download( false, $paket, null, array() ); } catch ( \Throwable $t ) { $e = $t; }
+ok( $e instanceof WP_Error && 'fgc_update_signature' === $e->code, 'Ungültige Signatur: Update wird mit Fehlermeldung abgelehnt, kein Absturz (' . ( is_object( $e ) ? get_class( $e ) : gettype( $e ) ) . ')' );
 unlink( $file );
 fertig();

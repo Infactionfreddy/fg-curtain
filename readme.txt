@@ -1,15 +1,20 @@
-=== FG Curtain – Wartung & Coming soon ===
-Contributors: fgproduction
+=== WP Wartungsmodus – Wartung & Coming soon ===
+Contributors: infactionfreddy
 Tags: maintenance, coming soon, woocommerce, countdown, wartungsmodus
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.2
+Stable tag: 1.3.0
 License: GPLv2 or later
 
 Wartungsmodus, Coming soon und Shop-Eröffnung als theme-unabhängige Sperrseite aus importierbaren Template-Paketen.
 
 == Changelog ==
+
+= 1.3.0 =
+* Umbenannt von FG Curtain zu WP Wartungsmodus (Ordner und Hauptdatei wp-wartungsmodus).
+* Menü nun unter Einstellungen → Wartungsmodus (Slug fg-curtain bleibt), alte Adresse admin.php?page=fg-curtain leitet weiter.
+* Übernahme der alten fg-curtain-Kopie bei Aktivierung und im Admin (Einstellungen bleiben erhalten, Ordner wird entfernt).
 
 = 1.2.2 =
 * Fehler behoben: Template-Ordner lieferten auf vielen Hostern 500 (Options in .htaccess); vorhandene Ordner werden repariert.

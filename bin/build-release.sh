@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Baut dist/fg-curtain-<version>.zip (ohne Tests/CI) und signiert es mit FGC_SIGNING_KEY (Base64, Ed25519).
+# Baut dist/wp-wartungsmodus-<version>.zip (ohne Tests/CI) und signiert es mit FGC_SIGNING_KEY (Base64, Ed25519).
 set -euo pipefail
 V="${1:?Version angeben, z. B. 1.0.0}"
 cd "$(dirname "$0")/.."
 rm -rf dist && mkdir -p dist
 # Ausschlüsse hier statt per export-ignore in .gitattributes: GitHubs Tarball (den u. a. OpenSSF
 # Scorecard liest) beachtet export-ignore und verlöre sonst .github/ und SECURITY.md.
-git archive --format=zip --prefix=fg-curtain/ -o "dist/fg-curtain-$V.zip" HEAD -- . \
+git archive --format=zip --prefix=wp-wartungsmodus/ -o "dist/wp-wartungsmodus-$V.zip" HEAD -- . \
 	':!.github' ':!tests' ':!bin' ':!.gitattributes' ':!.gitignore' ':!.semgrepignore' \
 	':!docs' ':!CHANGELOG.md' ':!package.json' ':!package-lock.json' ':!README.md'
 php -r '
@@ -30,6 +30,6 @@ file_put_contents( $zip . ".sig", base64_encode( $sig ) );
 preg_match_all( "/\x27([A-Za-z0-9+\/]{43}=)\x27/", file_get_contents( "includes/class-updater.php" ), $m );
 foreach ( $m[1] as $pub ) { if ( sodium_crypto_sign_verify_detached( $sig, file_get_contents( $zip ), base64_decode( $pub ) ) ) { echo "Signatur passt zu eingebautem Schlüssel\n"; exit( 0 ); } }
 fwrite( STDERR, "Signaturschlüssel passt nicht zum öffentlichen Schlüssel im Plugin\n" ); exit( 1 );
-' "dist/fg-curtain-$V.zip"
-(cd dist && sha256sum "fg-curtain-$V.zip" > "fg-curtain-$V.zip.sha256")
+' "dist/wp-wartungsmodus-$V.zip"
+(cd dist && sha256sum "wp-wartungsmodus-$V.zip" > "wp-wartungsmodus-$V.zip.sha256")
 ls -l dist

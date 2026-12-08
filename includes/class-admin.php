@@ -51,6 +51,7 @@ class Admin {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
 		add_action( 'admin_init', array( $this, 'preview' ) );
+		add_action( 'admin_init', array( $this, 'redirect_alte_seite' ), 1 );
 		foreach ( array( 'save_status', 'save_content', 'save_access', 'new_token', 'upload', 'export', 'delete' ) as $a ) {
 			add_action( 'admin_post_fgc_' . $a, array( $this, 'handle_' . $a ) );
 		}
@@ -65,7 +66,21 @@ class Admin {
 	 * Menü.
 	 */
 	public function menu() {
-		add_menu_page( 'Vorhang – Wartung & Coming soon', 'Vorhang', Plugin::CAP_CONTENT, self::SLUG, array( $this, 'page' ), 'dashicons-welcome-view-site', 81 );
+		add_options_page( 'Wartungsmodus', 'Wartungsmodus', Plugin::CAP_CONTENT, self::SLUG, array( $this, 'page' ) );
+	}
+
+	/**
+	 * Alte Adresse admin.php?page=fg-curtain auf die neue Seite unter Einstellungen weiterleiten.
+	 */
+	public function redirect_alte_seite() {
+		if ( 'admin.php' !== $GLOBALS['pagenow'] ) {
+			return;
+		}
+		if ( ! isset( $_GET['page'] ) || 'fg-curtain' !== $_GET['page'] ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'options-general.php?' . $_SERVER['QUERY_STRING'] ) );
+		exit;
 	}
 
 	/**
@@ -203,7 +218,7 @@ class Admin {
 		}
 		echo '</table>';
 		submit_button( 'Inhalte speichern' );
-		$src = wp_nonce_url( admin_url( 'admin.php?page=' . self::SLUG . '&fgc_preview=' . $id ), 'fgc_preview' );
+		$src = wp_nonce_url( menu_page_url( self::SLUG, false ) . '&fgc_preview=' . $id, 'fgc_preview' );
 		printf( '</form><div class="fgc-vorschau"><h2>Vorschau</h2><iframe title="Vorschau der Sperrseite" src="%s"></iframe><p><a href="%s" target="_blank" rel="noopener">In neuem Tab öffnen</a></p></div></div>', esc_url( $src ), esc_url( $src ) );
 	}
 
@@ -545,6 +560,6 @@ class Admin {
 	 * @return string
 	 */
 	private function url( $tab ) {
-		return admin_url( 'admin.php?page=' . self::SLUG . '&tab=' . $tab );
+		return admin_url( 'options-general.php?page=' . self::SLUG . '&tab=' . $tab );
 	}
 }

@@ -317,7 +317,7 @@ class Gate {
 			array(
 				'id'    => 'fgc-status',
 				'title' => 'Vorhang: ' . $names[ $mode ] . ' aktiv',
-				'href'  => admin_url( 'admin.php?page=fg-curtain' ),
+				'href'  => admin_url( 'options-general.php?page=' . \FGCurtain\Admin::SLUG ),
 				'meta'  => array(
 					'title' => 'Besucher sehen die Sperrseite',
 					'html'  => '<style>#wp-admin-bar-fgc-status>.ab-item{background:#b91c1c!important;color:#fff!important;font-weight:600}</style>',

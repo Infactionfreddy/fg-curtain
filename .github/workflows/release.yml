@@ -50,7 +50,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then V="$INPUT_VERSION"; else V="${GITHUB_REF_NAME#v}"; fi
           echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Ungültige Version: $V"; exit 1; }
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$DRY_RUN" != "true" ] && git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null 2>&1; then echo "::error::Tag v$V existiert bereits"; exit 1; fi
-          grep -q "Version:           $V" fg-curtain.php || { echo "::error::Tag v$V passt nicht zum Plugin-Header"; exit 1; }
+          grep -q "Version:           $V" wp-wartungsmodus.php || { echo "::error::Tag v$V passt nicht zum Plugin-Header"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
       - name: Unit-Tests
         run: bin/test.sh
@@ -63,7 +63,7 @@ jobs:
           bin/build-release.sh "$V"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/fg-curtain-${{ steps.v.outputs.version }}.zip
+          subject-path: dist/wp-wartungsmodus-${{ steps.v.outputs.version }}.zip
       - name: GitHub-Release anlegen
         if: ${{ !inputs.dry_run }}
         env:
@@ -71,7 +71,7 @@ jobs:
           V: ${{ steps.v.outputs.version }}
         run: |
           awk -v v="$V" '$0 ~ "^## \\[?"v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
-          printf '\nRequires at least: 6.2\nRequires PHP: 7.4\n\nDas Paket ist mit Ed25519 signiert (fg-curtain-%s.zip.sig) und wird von FG Curtain vor der Installation geprüft.\n' "$V" >> notes.md
+          printf '\nRequires at least: 6.2\nRequires PHP: 7.4\n\nDas Paket ist mit Ed25519 signiert (wp-wartungsmodus-%s.zip.sig) und wird von WP Wartungsmodus vor der Installation geprüft.\n' "$V" >> notes.md
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             gh release create "v$V" dist/* --title "FG Curtain $V" --notes-file notes.md --target "$GITHUB_SHA"
           else

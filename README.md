@@ -1,4 +1,4 @@
-# FG Curtain – Wartung, Coming soon & Neuer Shop
+# WP Wartungsmodus – Wartung, Coming soon & Neuer Shop
 
 WordPress-Plugin, das eine Website **ganz oder nur ihren WooCommerce-Shop** hinter einer Sperrseite verbirgt –
 theme-unabhängig, zeitgesteuert, mit Countdown. Die Sperrseiten kommen aus **importierbaren Template-Paketen**
@@ -20,7 +20,7 @@ Systemwerte `{{site_name}} {{site_url}} {{login_url}} {{mode}} {{ende}} {{year}}
 
 ## Für Themes: eigene Shop-Seiten
 
-Im Bereich „Nur Shop“ sperrt FG Curtain WooCommerce-Seiten (Shop, Kategorien, Produkte, Warenkorb, Kasse, Konto), die Store-API und `?wc-ajax=`. Seiten, die das Theme selbst für den Shop baut (z. B. eine Merkliste), meldet es so an:
+Im Bereich „Nur Shop“ sperrt WP Wartungsmodus WooCommerce-Seiten (Shop, Kategorien, Produkte, Warenkorb, Kasse, Konto), die Store-API und `?wc-ajax=`. Seiten, die das Theme selbst für den Shop baut (z. B. eine Merkliste), meldet es so an:
 
 ```php
 add_filter( 'fgc_is_shop_request', function ( $shop, $is_rest = false ) {
@@ -40,4 +40,3 @@ define( 'FGC_DISABLE', true ); // wp-config.php – schaltet jede Sperre ab
 for t in tests/unit/test-*.php; do php "$t" || break; done   # Unit-Tests
 node tests/e2e/curtain.mjs                                   # E2E gegen eine laufende Instanz (siehe tests/e2e/README.md)
 ```
-

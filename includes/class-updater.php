@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Updater {
 
-	const REPO      = 'Infactionfreddy/fg-curtain';
+	const REPO      = 'Infactionfreddy/wp-wartungsmodus';
 	const CACHE_KEY = 'fgc_update_release';
 	const CACHE_TTL = 6 * HOUR_IN_SECONDS;
 
@@ -131,9 +131,9 @@ class Updater {
 			if ( ! self::is_own_download( $url ) ) {
 				continue; // Nur Assets genau dieses Repos.
 			}
-			if ( 'fg-curtain-' . $version . '.zip' === $name ) {
+			if ( 'wp-wartungsmodus-' . $version . '.zip' === $name ) {
 				$zip = $url;
-			} elseif ( 'fg-curtain-' . $version . '.zip.sig' === $name ) {
+			} elseif ( 'wp-wartungsmodus-' . $version . '.zip.sig' === $name ) {
 				$sig = $url;
 			}
 		}

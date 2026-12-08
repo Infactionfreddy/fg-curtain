@@ -3,22 +3,28 @@ require __DIR__ . '/bootstrap.php';
 use FGCurtain\Updater;
 
 echo "Release-Auswertung:\n";
-$base = 'https://github.com/Infactionfreddy/fg-curtain/releases/download/v1.2.3/';
+$base = 'https://github.com/Infactionfreddy/wp-wartungsmodus/releases/download/v1.2.3/';
 $ok   = array( 'tag_name' => 'v1.2.3', 'html_url' => 'https://github.com/x', 'body' => "Requires PHP: 8.0\nTested up to: 6.8", 'assets' => array(
-	array( 'name' => 'fg-curtain-1.2.3.zip', 'browser_download_url' => $base . 'fg-curtain-1.2.3.zip' ),
-	array( 'name' => 'fg-curtain-1.2.3.zip.sig', 'browser_download_url' => $base . 'fg-curtain-1.2.3.zip.sig' ),
+	array( 'name' => 'wp-wartungsmodus-1.2.3.zip', 'browser_download_url' => $base . 'wp-wartungsmodus-1.2.3.zip' ),
+	array( 'name' => 'wp-wartungsmodus-1.2.3.zip.sig', 'browser_download_url' => $base . 'wp-wartungsmodus-1.2.3.zip.sig' ),
 ) );
 $r = Updater::instance()->parse_release( $ok );
 ok( $r && '1.2.3' === $r['version'] && '8.0' === $r['requires_php'] && '6.8' === $r['tested'], 'Gültiges Release erkannt (Version, Anforderungen)' );
 $no_sig = $ok; array_pop( $no_sig['assets'] );
 ok( null === Updater::instance()->parse_release( $no_sig ), 'Release ohne Signatur wird ignoriert' );
-$foreign = $ok; $foreign['assets'][0]['browser_download_url'] = 'https://github.com/evil/fg-curtain/releases/download/v1.2.3/fg-curtain-1.2.3.zip';
+$foreign = $ok; $foreign['assets'][0]['browser_download_url'] = 'https://github.com/evil/wp-wartungsmodus/releases/download/v1.2.3/wp-wartungsmodus-1.2.3.zip';
 ok( null === Updater::instance()->parse_release( $foreign ), 'Asset aus fremdem Repo wird ignoriert' );
 ok( null === Updater::instance()->parse_release( array_merge( $ok, array( 'prerelease' => true ) ) ), 'Pre-Release wird ignoriert' );
 $lower = $ok; foreach ( $lower['assets'] as &$a ) { $a['browser_download_url'] = strtolower( $a['browser_download_url'] ); } unset( $a );
 ok( null !== Updater::instance()->parse_release( $lower ), 'Repo-Name in anderer Schreibweise akzeptiert' );
-ok( ! Updater::is_own_download( 'https://github.com/Infactionfreddy/fg-curtain-evil/releases/download/x.zip' ), 'Ähnlich benanntes fremdes Repo abgelehnt' );
+ok( ! Updater::is_own_download( 'https://github.com/Infactionfreddy/wp-wartungsmodus-evil/releases/download/x.zip' ), 'Ähnlich benanntes fremdes Repo abgelehnt' );
 ok( null === Updater::instance()->parse_release( array_merge( $ok, array( 'tag_name' => 'v1.2.3-beta' ) ) ), 'Ungültiges Versionsschema wird ignoriert' );
+
+echo "\nNeuer Repo-Name und Asset-Namen:\n";
+gleich( 'Infactionfreddy/wp-wartungsmodus', Updater::REPO, 'REPO ist Infactionfreddy/wp-wartungsmodus' );
+ok( null !== Updater::instance()->parse_release( $ok ), 'Asset wp-wartungsmodus-<v>.zip erkannt' );
+$kein_zip = $ok; foreach ( $kein_zip['assets'] as &$a ) { $a['name'] = 'fg-curtain-1.2.3.zip'; } unset( $a );
+ok( null === Updater::instance()->parse_release( $kein_zip ), 'Altes fg-curtain-Asset nicht mehr erkannt' );
 
 echo "\nSignaturprüfung:\n";
 $kp   = sodium_crypto_sign_keypair();

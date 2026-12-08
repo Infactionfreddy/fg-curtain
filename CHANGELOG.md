@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 – 2026-12-08
+
+- **Umbenannt:** Aus „FG Curtain“ wird „WP Wartungsmodus“ (Ordner und Hauptdatei `wp-wartungsmodus`/`wp-wartungsmodus.php`, Version 1.3.0). Interne Kennungen (Optionen `fgc_*`, Klassen, Textdomain `fg-curtain`, Slug `fg-curtain`) bleiben erhalten.
+- **Menü unter Einstellungen:** Die Verwaltungsseite ist nun unter „Einstellungen → Wartungsmodus“ erreichbar (`add_options_page`). Die alte Adresse `admin.php?page=fg-curtain` leitet auf `options-general.php?page=fg-curtain` weiter (Query-Parameter bleiben erhalten).
+- **Übernahme der alten Kopie:** Beim Aktivieren und im Admin-Betrieb wird eine noch vorhandene alte `fg-curtain`-Kopie über `wp_plugin_uebernahme()` übernommen: Einstellungen bleiben erhalten, der alte Ordner wird entfernt (ohne `uninstall.php` auszuführen).
+
 ## 1.2.2 – 2026-12-01
 
 - **Fehler behoben:** Hochgeladene Templates wurden auf vielen Shared-Hostern ohne Gestaltung angezeigt – die Schutzdatei `.htaccess` im Template-Ordner enthielt `Options -Indexes -ExecCGI`, was dort nicht erlaubt ist (Server antwortet für den ganzen Ordner mit 500). Die Zeile entfällt (Ordnerlisten verhindert weiter die `index.php` je Ordner, Skriptdateien bleiben gesperrt). Vorhandene Template-Ordner werden beim ersten Laden nach dem Update automatisch repariert.

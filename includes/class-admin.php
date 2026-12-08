@@ -89,9 +89,10 @@ class Admin {
 	 * @param string $hook Seite.
 	 */
 	public function assets( $hook ) {
-		if ( 'toplevel_page_' . self::SLUG !== $hook ) {
+		if ( 'settings_page_' . self::SLUG !== $hook ) { // Seite liegt unter Einstellungen (nicht mehr Hauptmenü)
 			return;
 		}
+		wp_enqueue_style( 'wp-plg', FGC_URL . 'assets/wp-plg.css', array(), FGC_VERSION );
 		wp_enqueue_media();
 		wp_enqueue_style( 'fgc-admin', FGC_URL . 'assets/css/admin.css', array(), FGC_VERSION );
 		wp_enqueue_script( 'fgc-admin', FGC_URL . 'assets/js/admin.js', array( 'jquery' ), FGC_VERSION, true );
@@ -127,7 +128,12 @@ class Admin {
 		$s     = Settings::all();
 		$eff   = Schedule::effective_mode( $s, time() );
 
-		echo '<div class="wrap fgc"><h1>Vorhang <span class="fgc-badge fgc-' . esc_attr( $eff ) . '">' . esc_html( 'off' === $eff ? 'Website sichtbar' : self::MODES[ $eff ] ) . '</span></h1>';
+		$plakette = array(
+			'maintenance' => 'Wartung aktiv',
+			'coming_soon' => 'Coming soon aktiv',
+			'new_shop'    => 'Neuer Shop aktiv',
+		);
+		echo '<div class="wrap fgc wp-plg"><h1>Wartungsmodus <span class="wp-plg-status ' . ( 'off' === $eff ? 'is-aus' : 'is-warn' ) . '">' . esc_html( $plakette[ $eff ] ?? 'Aus' ) . '</span></h1>';
 		$this->notices( $s );
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( $tabs as $k => $label ) {
@@ -135,6 +141,8 @@ class Admin {
 		}
 		echo '</nav>';
 		$this->{'tab_' . $tab}( $s );
+		$k = get_file_data( FGC_FILE, array( 'n' => 'Plugin Name', 'v' => 'Version', 'u' => 'Update URI' ) ); // einheitlicher Fuß
+		printf( '<p class="wp-plg-fuss">%s %s · infactionfreddy · <a href="%s" target="_blank" rel="noopener">GitHub</a></p>', esc_html( $k['n'] ), esc_html( $k['v'] ), esc_url( $k['u'] ) );
 		echo '</div>';
 	}
 

@@ -294,7 +294,7 @@ class Admin {
 		echo '</div><div class="fgc-karte"><h2>Weitere Links</h2>';
 		printf( '<p><label><input type="checkbox" name="show_login" value="1"%s> Login-Link anzeigen</label></p>', checked( ! empty( $s['show_login'] ), true, false ) );
 		foreach ( array( 1, 2 ) as $number ) {
-			printf( '<div class="fgc-zeile"><label for="fgc-social%d-label">Social-Link %d</label><div><input class="regular-text" id="fgc-social%d-label" name="social%d_label" value="%s" placeholder="Bezeichnung"> <input class="regular-text" type="url" name="social%d_url" value="%s" placeholder="https://…"></div></div>', $number, $number, $number, $number, esc_attr( $s[ 'social' . $number . '_label' ] ), $number, esc_attr( $s[ 'social' . $number . '_url' ] ) );
+			printf( '<div class="fgc-zeile"><label for="fgc-social%d-label">Social-Link %d</label><div><input class="regular-text" id="fgc-social%d-label" name="social%d_label" value="%s" placeholder="Bezeichnung"> <input class="regular-text" type="url" name="social%d_url" value="%s" placeholder="https://…" aria-label="Social-Link URL"></div></div>', $number, $number, $number, $number, esc_attr( $s[ 'social' . $number . '_label' ] ), $number, esc_attr( $s[ 'social' . $number . '_url' ] ) );
 		}
 		echo '</div>';
 		submit_button( 'Inhalte speichern' );
@@ -386,7 +386,7 @@ class Admin {
 		if ( $manage ) {
 			echo '<h2>Template hochladen / importieren</h2><form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			wp_nonce_field( 'fgc_upload' );
-			echo '<input type="hidden" name="action" value="fgc_upload"><input type="file" name="paket" accept=".zip" required> ';
+			echo '<input type="hidden" name="action" value="fgc_upload"><input type="file" name="paket" accept=".zip" required aria-label="Template-Paket (ZIP)"> ';
 			submit_button( 'Hochladen', 'secondary', 'submit', false );
 			echo '<p class="description">ZIP mit <code>template.json</code> und <code>index.html</code>. Enthält das Paket Inhalte (Export mit Inhalten), werden Texte und Bilder übernommen. Gleiche id ersetzt das vorhandene Template; gespeicherte Inhalte bleiben.</p></form>';
 		}
@@ -400,7 +400,7 @@ class Admin {
 	private function tab_zugang( array $s ) {
 		$link = add_query_arg( 'fgc-vorschau', $s['preview_token'], home_url( '/' ) );
 		echo '<h2>Vorschau-Link</h2><p>Wer diesen Link öffnet, sieht 7 Tage lang die echte Website (z. B. Kunden, Verein, Tester).</p>';
-		printf( '<p><input type="text" readonly class="large-text code fgc-link" value="%s"> <button type="button" class="button fgc-kopieren">Kopieren</button></p>', esc_attr( $link ) );
+		printf( '<p><input type="text" readonly class="large-text code fgc-link" aria-label="Vorschau-Link" value="%s"> <button type="button" class="button fgc-kopieren">Kopieren</button></p>', esc_attr( $link ) );
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'fgc_new_token' );
 		echo '<input type="hidden" name="action" value="fgc_new_token">';
@@ -436,7 +436,7 @@ class Admin {
 		foreach ( $pages as $page ) {
 			printf( '<option value="%d"%s>%s</option>', (int) $page->ID, selected( (int) $s[ $kind . '_page' ], (int) $page->ID, false ), esc_html( $page->post_title ) );
 		}
-		printf( '</select><p><input type="url" class="regular-text" name="%1$s_url" value="%2$s" placeholder="https://…"><span class="description"> Alternative URL (http/https).%3$s</span></p></div></div>', esc_attr( $kind ), esc_attr( $s[ $kind . '_url' ] ), 'datenschutz' === $kind ? ' Ohne eigene Angabe wird die WordPress-Datenschutzseite verwendet.' : '' );
+		printf( '</select><p><input type="url" class="regular-text" name="%1$s_url" value="%2$s" placeholder="https://…" aria-label="Alternative URL statt der gewählten Seite"><span class="description"> Alternative URL (http/https).%3$s</span></p></div></div>', esc_attr( $kind ), esc_attr( $s[ $kind . '_url' ] ), 'datenschutz' === $kind ? ' Ohne eigene Angabe wird die WordPress-Datenschutzseite verwendet.' : '' );
 	}
 
 	/* ---------------- Aktionen ---------------- */

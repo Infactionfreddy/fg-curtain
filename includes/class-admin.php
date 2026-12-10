@@ -18,6 +18,13 @@ defined( 'ABSPATH' ) || exit;
 class Admin {
 
 	const SLUG  = 'fg-curtain';
+	const KURZ = array(
+		'off'         => 'Aus',
+		'maintenance' => 'Wartung',
+		'coming_soon' => 'Coming soon',
+		'new_shop'    => 'Neuer Shop',
+	);
+
 	const MODES = array(
 		'off'         => 'Aus – Website normal sichtbar',
 		'maintenance' => 'Wartung (503, Suchmaschinen warten)',
@@ -95,6 +102,7 @@ class Admin {
 		wp_enqueue_style( 'wp-plg', FGC_URL . 'assets/wp-plg.css', array(), FGC_VERSION );
 		wp_enqueue_media();
 		wp_enqueue_style( 'fgc-admin', FGC_URL . 'assets/css/admin.css', array(), FGC_VERSION );
+		wp_enqueue_style( 'fgc-optik', FGC_URL . 'assets/css/optik.css', array( 'fgc-admin' ), FGC_VERSION );
 		wp_enqueue_script( 'fgc-admin', FGC_URL . 'assets/js/admin.js', array( 'jquery' ), FGC_VERSION, true );
 	}
 
@@ -123,7 +131,7 @@ class Admin {
 	 */
 	public function page() {
 		$admin = current_user_can( 'manage_options' );
-		$tabs  = $admin ? array( 'status' => 'Status', 'inhalte' => 'Inhalte', 'templates' => 'Templates', 'zugang' => 'Zugang' ) : array( 'inhalte' => 'Inhalte' );
+		$tabs  = $admin ? array( 'status' => 'Status', 'inhalte' => 'Inhalte', 'templates' => 'Templates', 'zugang' => 'Zugang', 'protokoll' => 'Protokoll' ) : array( 'inhalte' => 'Inhalte' );
 		$tab   = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$tab   = isset( $tabs[ $tab ] ) ? $tab : array_key_first( $tabs );
 		$s     = Settings::all();
@@ -176,28 +184,72 @@ class Admin {
 	 */
 	private function tab_status( array $s ) {
 		$all = Templates::all();
+		$eff = Schedule::effective_mode( $s, time() );
+		$tn  = isset( $all[ $s['template'] ] ) ? $all[ $s['template'] ]['manifest']['name'] : '–';
+		$kachel = array(
+			array( 'off' === $eff ? 'ok' : 'warn', self::KURZ[ $eff ] ?? 'Aus', 'jetzt wirksam' ),
+			array( '', $tn, 'gewähltes Template' ),
+			array( '', 'shop' === $s['scope'] ? 'Nur Shop' : 'Ganze Website', 'Bereich' ),
+			array( '', (int) $s['end'] ? wp_date( 'd.m.Y H:i', (int) $s['end'] ) : 'offen', 'Ende, danach selbsttätig aus' ),
+		);
+		echo '<div class="fgc-kacheln">';
+		foreach ( $kachel as $k ) {
+			printf( '<div class="fgc-kachel %s"><b>%s</b><span>%s</span></div>', esc_attr( $k[0] ), esc_html( $k[1] ), esc_html( $k[2] ) );
+		}
+		echo '</div>';
+		$hinweis = array(
+			'off'         => 'Website normal sichtbar',
+			'maintenance' => '503, Suchmaschinen warten',
+			'coming_soon' => 'noindex, Seite „bald da“',
+			'new_shop'    => 'noindex, Shop-Vorschau',
+		);
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="fgc-form">';
 		wp_nonce_field( 'fgc_save_status' );
-		echo '<input type="hidden" name="action" value="fgc_save_status"><table class="form-table" role="presentation">';
-		echo '<tr><th scope="row"><label for="fgc-template">Template</label></th><td><select id="fgc-template" name="template">';
+		echo '<input type="hidden" name="action" value="fgc_save_status">';
+		echo '<div class="fgc-karte"><h2>Modus</h2><p>Was Besucher sehen, wenn der Wartungsmodus an ist. Angemeldete Admins sehen immer die normale Seite.</p><fieldset class="fgc-modi">';
+		foreach ( self::MODES as $k => $label ) {
+			printf( '<label class="fgc-mode" data-mode="%1$s"><input type="radio" name="mode" value="%1$s"%2$s> <strong>%3$s</strong><small>%4$s</small></label>', esc_attr( $k ), checked( $s['mode'], $k, false ), esc_html( self::KURZ[ $k ] ?? $label ), esc_html( $hinweis[ $k ] ?? '' ) );
+		}
+		echo '</fieldset></div>';
+		echo '<div class="fgc-karte"><h2>Gestaltung und Zeitraum</h2>';
+		echo '<div class="fgc-zeile"><label for="fgc-template">Template</label><div><select id="fgc-template" name="template">';
 		foreach ( $all as $id => $t ) {
 			printf( '<option value="%s" data-modes="%s"%s>%s</option>', esc_attr( $id ), esc_attr( implode( ' ', $t['manifest']['modes'] ) ), selected( $s['template'], $id, false ), esc_html( $t['manifest']['name'] . ( $t['builtin'] ? '' : ' (hochgeladen)' ) ) );
 		}
-		echo '</select></td></tr><tr><th scope="row">Modus</th><td><fieldset>';
-		foreach ( self::MODES as $k => $label ) {
-			printf( '<label class="fgc-mode" data-mode="%1$s"><input type="radio" name="mode" value="%1$s"%2$s> %3$s</label><br>', esc_attr( $k ), checked( $s['mode'], $k, false ), esc_html( $label ) );
-		}
-		echo '</fieldset></td></tr><tr><th scope="row">Bereich</th><td><fieldset>';
+		echo '</select></div></div>';
+		echo '<div class="fgc-zeile"><b>Bereich</b><div><fieldset>';
 		printf( '<label><input type="radio" name="scope" value="site"%s> Ganze Website</label><br>', checked( $s['scope'], 'site', false ) );
 		printf( '<label><input type="radio" name="scope" value="shop"%s%s> Nur Shop (Produkte, Kategorien, Warenkorb, Kasse, Konto)</label>', checked( $s['scope'], 'shop', false ), class_exists( 'WooCommerce' ) ? '' : ' disabled' );
-		echo class_exists( 'WooCommerce' ) ? '' : '<p class="description">Nur mit WooCommerce verfügbar.</p>';
-		echo '</fieldset></td></tr>';
-		printf( '<tr><th scope="row"><label for="fgc-start">Start</label></th><td><input type="datetime-local" id="fgc-start" name="start" value="%s"> <span class="description">leer = sofort</span></td></tr>', esc_attr( Schedule::ts_to_local( (int) $s['start'] ) ) );
-		printf( '<tr><th scope="row"><label for="fgc-end">Ende</label></th><td><input type="datetime-local" id="fgc-end" name="end" value="%s"> <span class="description">leer = bis zum Abschalten; danach schaltet sich der Wartungsmodus selbst ab (Zeitzone: %s)</span></td></tr>', esc_attr( Schedule::ts_to_local( (int) $s['end'] ) ), esc_html( wp_timezone_string() ) );
-		echo '</table>';
+		echo class_exists( 'WooCommerce' ) ? '' : '<span class="description">Nur mit WooCommerce verfügbar.</span>';
+		echo '</fieldset></div></div>';
+		printf( '<div class="fgc-zeile"><label for="fgc-start">Start</label><div><input type="datetime-local" id="fgc-start" name="start" value="%s"><span class="description">leer = sofort</span></div></div>', esc_attr( Schedule::ts_to_local( (int) $s['start'] ) ) );
+		printf( '<div class="fgc-zeile"><label for="fgc-end">Ende</label><div><input type="datetime-local" id="fgc-end" name="end" value="%s"><span class="description">leer = bis zum Abschalten; danach schaltet sich der Wartungsmodus selbst ab (Zeitzone: %s)</span></div></div>', esc_attr( Schedule::ts_to_local( (int) $s['end'] ) ), esc_html( wp_timezone_string() ) );
 		submit_button( 'Speichern' );
-		echo '</form><h2>Protokoll</h2><table class="widefat striped fgc-log"><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>';
-		foreach ( array_slice( array_reverse( Log::all() ), 0, 20 ) as $e ) {
+		echo '</div></form>';
+		echo '<div class="fgc-karte"><h2>Letzte Änderungen</h2>';
+		$this->log_table( 3 );
+		printf( '<p><a href="%s">Gesamtes Protokoll ansehen</a></p></div>', esc_url( $this->url( 'protokoll' ) ) );
+	}
+
+	/**
+	 * Protokoll (alle Einträge, neueste zuerst).
+	 *
+	 * @param array $s Einstellungen.
+	 */
+	private function tab_protokoll( array $s ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
+		echo '<div class="fgc-karte"><h2>Protokoll</h2>';
+		$this->log_table( 200 );
+		echo '</div>';
+	}
+
+	/**
+	 * Tabelle der letzten Protokolleinträge.
+	 *
+	 * @param int $n Anzahl.
+	 */
+	private function log_table( $n ) {
+		echo '<table class="widefat striped fgc-log"><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>';
+		foreach ( array_slice( array_reverse( Log::all() ), 0, $n ) as $e ) {
 			printf( '<tr><td>%s</td><td>%s</td><td>%s</td></tr>', esc_html( wp_date( 'd.m.Y H:i', (int) $e['time'] ) ), esc_html( $e['user'] ), esc_html( $e['message'] ) );
 		}
 		echo '</tbody></table>';

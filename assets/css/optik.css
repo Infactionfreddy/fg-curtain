@@ -1,0 +1,23 @@
+/* WP Wartungsmodus: Kacheln, Karten, Reiter (Entwurf #263). Gehört zu diesem Plugin, nutzt keine fremden Dateien. */
+.fgc .nav-tab-wrapper{display:flex;gap:4px;border-bottom:1px solid #dcdcde;margin:12px 0 20px;padding:0}
+.fgc .nav-tab{float:none;margin:0 0 -1px;padding:10px 14px;border:0;border-bottom:3px solid transparent;background:none;font-weight:600;color:#646970;font-size:14px}
+.fgc .nav-tab:hover{color:#1d2327;background:none}
+.fgc .nav-tab-active,.fgc .nav-tab-active:hover{color:#3858e9;border-bottom-color:#3858e9;background:none}
+.fgc-kacheln{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 20px;max-width:1080px}
+.fgc-kachel{position:relative;background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:14px 16px}
+.fgc-kachel::before{content:"";position:absolute;left:16px;top:12px;width:8px;height:8px;border-radius:50%;background:#dcdcde}
+.fgc-kachel.ok::before{background:#00a32a}.fgc-kachel.warn::before{background:#dba617}
+.fgc-kachel b{display:block;margin-top:14px;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.fgc-kachel span{color:#646970;font-size:13px}
+.fgc-karte{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:18px 20px;margin:0 0 16px;max-width:1080px}
+.fgc-karte>h2{margin:0 0 6px;font-size:16px;padding:0}
+.fgc-modi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.fgc-modi .fgc-mode{border:1px solid #c3c4c7;border-radius:8px;padding:12px 14px;cursor:pointer;display:block}
+.fgc-modi .fgc-mode:has(input:checked){border-color:#3858e9;background:#f4f6ff}
+.fgc-modi .fgc-mode small{display:block;color:#646970;margin-top:4px}
+.fgc-zeile{display:grid;grid-template-columns:200px 1fr;gap:6px 20px;padding:12px 0;border-top:1px solid #f0f0f1}
+.fgc-zeile:first-of-type{border-top:0}
+.fgc-zeile>label,.fgc-zeile>b{font-weight:600}
+.fgc-zeile .description{display:block;margin-top:4px}
+@media (max-width:782px){.fgc-kacheln{grid-template-columns:1fr 1fr}.fgc-zeile{grid-template-columns:1fr}.fgc-karte{padding:14px}.fgc .nav-tab-wrapper{flex-wrap:wrap}}
+.fgc-zeile>div{min-width:0}.fgc-zeile select,.fgc-zeile input[type=datetime-local]{max-width:100%;box-sizing:border-box}

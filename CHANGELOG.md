@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 – 2026-12-10
+
+- **Selbsttest:** Statusseite kann die öffentliche Startseite ohne Cookies abrufen und HTTP-Status sowie `noindex` prüfen; Basic-Auth wird als eigener Hinweis erkannt.
+- **Langläufer-Hinweis:** Offene Modi zeigen nach der per Filter einstellbaren Schwelle die Laufzeit im Admin und in der Admin-Leiste.
+- **Rechtliche Links:** Impressum und Datenschutz per WordPress-Seite oder URL; Datenschutz nutzt bei fehlender eigener Angabe die WordPress-Datenschutzseite.
+- **Schnell-Aus:** Wartungsmodus kann über einen nonce-geschützten Unterpunkt in der Admin-Leiste ausgeschaltet werden.
+- **Protokoll:** Benutzername bleibt bei Umschaltungen und Speichervorgängen erhalten und wird in der Spalte „Benutzer“ gezeigt.
+- **Vorlagenlinks:** Login-Link ein-/ausschaltbar; zwei optionale Social-Links sowie Impressum und Datenschutz in den drei mitgelieferten Vorlagen.
+- **Pfadausnahmen:** Eingaben werden auf Pfade begrenzt, auf 50 Zeilen beschränkt und können im Admin geprüft werden.
+
 ## 1.3.0 – 2026-12-08
 
 - **Umbenannt:** Aus „FG Curtain“ wird „WP Wartungsmodus“ (Ordner und Hauptdatei `wp-wartungsmodus`/`wp-wartungsmodus.php`, Version 1.3.0). Interne Kennungen (Optionen `fgc_*`, Klassen, Textdomain `fg-curtain`, Slug `fg-curtain`) bleiben erhalten.

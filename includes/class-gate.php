@@ -91,6 +91,11 @@ class Gate {
 			$this->switch_mode( 'off', 'Geplantes Ende erreicht' );
 			return;
 		}
+		if ( 'off' === Schedule::effective_mode( $s, $now ) ) {
+			delete_option( 'fgc_mode_started_at' ); // Zeitplan hat ausgeschaltet oder noch nicht gestartet: „läuft seit“ beginnt neu.
+		} elseif ( ! get_option( 'fgc_mode_started_at' ) ) {
+			update_option( 'fgc_mode_started_at', $now, false );
+		}
 		$state = Schedule::effective_mode( $s, $now ) . '|' . $s['scope'] . '|' . $s['template'];
 		if ( get_option( 'fgc_cache_state' ) !== $state ) {
 			update_option( 'fgc_cache_state', $state, true );
@@ -108,6 +113,11 @@ class Gate {
 		$old = Settings::get( 'mode' );
 		Settings::update( array( 'mode' => $mode ) );
 		$s = Settings::all();
+		if ( in_array( $mode, Schedule::MODES, true ) && 'off' !== Schedule::effective_mode( $s, time() ) ) {
+			update_option( 'fgc_mode_started_at', time(), false );
+		} else {
+			delete_option( 'fgc_mode_started_at' );
+		}
 		update_option( 'fgc_cache_state', Schedule::effective_mode( $s, time() ) . '|' . $s['scope'] . '|' . $s['template'], true );
 		Cache::flush();
 		Log::add( 'mode', sprintf( '%s → %s (%s)', $old, $mode, $why ) );
@@ -296,7 +306,13 @@ class Gate {
 		$system = array(
 			'site_name'  => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 			'site_url'   => home_url( '/' ),
-			'login_url'  => wp_login_url(),
+			'login_url'  => ! empty( $s['show_login'] ) ? wp_login_url() : '',
+			'impressum_url' => $this->legal_url( $s, 'impressum' ),
+			'datenschutz_url' => $this->legal_url( $s, 'datenschutz' ),
+			'social1_label' => (string) ( $s['social1_label'] ?? '' ),
+			'social1_url' => ! empty( $s['social1_label'] ) ? Settings::clean_http_url( $s['social1_url'] ?? '' ) : '',
+			'social2_label' => (string) ( $s['social2_label'] ?? '' ),
+			'social2_url' => ! empty( $s['social2_label'] ) ? Settings::clean_http_url( $s['social2_url'] ?? '' ) : '',
 			'mode'       => $mode,
 			'ende'       => ! empty( $s['end'] ) ? gmdate( 'Y-m-d\TH:i:sP', (int) $s['end'] ) : '',
 			'year'       => wp_date( 'Y' ),
@@ -308,20 +324,43 @@ class Gate {
 	}
 
 	/**
+	 * Rechtliche Seiten-URL (Datenschutz fällt auf die WordPress-Einstellung zurück).
+	 *
+	 * @param array  $settings Einstellungen.
+	 * @param string $kind     impressum|datenschutz.
+	 * @return string
+	 */
+	private function legal_url( array $settings, $kind ) {
+		$page = absint( $settings[ $kind . '_page' ] ?? 0 );
+		$url  = $page ? get_permalink( $page ) : '';
+		if ( ! $url ) {
+			$url = Settings::clean_http_url( $settings[ $kind . '_url' ] ?? '' );
+		}
+		if ( '' === $url && 'datenschutz' === $kind && function_exists( 'get_privacy_policy_url' ) ) {
+			$url = get_privacy_policy_url();
+		}
+		return Settings::clean_http_url( $url );
+	}
+
+	/**
 	 * Hinweis in der Adminleiste, solange eine Sperre wirkt.
 	 *
 	 * @param \WP_Admin_Bar $bar Adminleiste.
 	 */
 	public function admin_bar( $bar ) {
-		$mode = Schedule::effective_mode( Settings::all(), time() );
+		$s    = Settings::all();
+		$mode = Schedule::effective_mode( $s, time() );
 		if ( 'off' === $mode || ! current_user_can( Plugin::CAP_CONTENT ) ) {
 			return;
 		}
 		$names = array( 'maintenance' => 'Wartung', 'coming_soon' => 'Coming soon', 'new_shop' => 'Neuer Shop' );
+		$started = (int) get_option( 'fgc_mode_started_at', 0 );
+		$long    = Schedule::long_running( $s, $started, time(), (int) apply_filters( 'wartungsmodus_langlaufend_stunden', 24 ) );
+		$title   = 'Wartungsmodus: ' . $names[ $mode ] . ' aktiv' . ( $long ? ' · läuft seit ' . Schedule::running_days( $started, time() ) . ' Tagen' : '' );
 		$bar->add_node(
 			array(
 				'id'    => 'fgc-status',
-				'title' => 'Wartungsmodus: ' . $names[ $mode ] . ' aktiv',
+				'title' => $title,
 				'href'  => admin_url( 'options-general.php?page=' . \FGCurtain\Admin::SLUG ),
 				'meta'  => array(
 					'title' => 'Besucher sehen die Sperrseite',
@@ -329,5 +368,54 @@ class Gate {
 				),
 			)
 		);
+		if ( current_user_can( 'manage_options' ) ) {
+			$bar->add_node(
+				array(
+					'id'     => 'fgc-quick-off',
+					'parent' => 'fgc-status',
+					'title'  => 'Wartungsmodus ausschalten',
+					'href'   => wp_nonce_url( admin_url( 'admin-post.php?action=fgc_quick_off' ), 'fgc_quick_off' ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Ermittelt, ob die Selbsttestantwort dem Modus entspricht.
+	 *
+	 * @param int    $status HTTP-Status.
+	 * @param array  $headers Antwortheader.
+	 * @param string $body   Antworttext.
+	 * @param string $mode   Modus.
+	 * @return array
+	 */
+	public static function evaluate_self_test( $status, array $headers, $body, $mode ) {
+		$status = (int) $status;
+		if ( 401 === $status ) {
+			return array( 'ok' => false, 'basic_auth' => true, 'notice' => 'info', 'status' => $status, 'message' => 'Seite ist durch Zugangsschutz (Basic-Auth) geschützt, Test von außen nicht möglich.' );
+		}
+		$robots = '';
+		foreach ( $headers as $name => $value ) {
+			if ( 0 === strcasecmp( (string) $name, 'X-Robots-Tag' ) ) {
+				$robots .= ' ' . ( is_array( $value ) ? implode( ' ', $value ) : (string) $value );
+			}
+		}
+		$meta_noindex = preg_match( '/<meta\b[^>]*(?:name=["\']robots["\'][^>]*content=["\'][^"\']*\bnoindex\b|content=["\'][^"\']*\bnoindex\b[^"\']*["\'][^>]*name=["\']robots["\'])/i', (string) $body );
+		$noindex      = (bool) preg_match( '/\bnoindex\b/i', $robots ) || (bool) $meta_noindex;
+		$expected_status = 'maintenance' === $mode ? 503 : 200;
+		$needs_noindex   = in_array( $mode, array( 'coming_soon', 'new_shop' ), true );
+		$ok = $status === $expected_status && ( ! $needs_noindex || $noindex );
+		if ( $ok ) {
+			$message = 'OK: Statuscode ' . $status . ( $needs_noindex ? ' und noindex.' : '.' ) . ' Der Test läuft vom Server aus; steht dessen IP in der Freigabeliste, sehen Besucher ggf. etwas anderes.';
+		} else {
+			$message = 'Achtung: Besucher sehen möglicherweise nicht die erwartete Sperrseite (Statuscode ' . $status . ').';
+			if ( $status !== $expected_status ) {
+				$message .= ' Erwartet: ' . $expected_status . '.';
+			} elseif ( $needs_noindex && ! $noindex ) {
+				$message .= ' noindex fehlt.';
+			}
+			$message .= ' Mögliche Ursache: Seiten-Cache. Cache leeren: Cache im Seiten-Cache-Plugin leeren.';
+		}
+		return array( 'ok' => $ok, 'basic_auth' => false, 'status' => $status, 'noindex' => $noindex, 'message' => $message );
 	}
 }

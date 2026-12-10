@@ -105,6 +105,82 @@ class Access {
 	}
 
 	/**
+	 * Pfadliste prüfen. Wildcards sind ausschließlich als abschließendes * erlaubt.
+	 *
+	 * @param string $input Mehrzeilige Liste.
+	 * @return array{paths: string[], invalid: int[]}
+	 */
+	public static function clean_allow_paths( $input ) {
+		if ( ! is_scalar( $input ) ) {
+			$input = '';
+		}
+		$paths   = array();
+		$invalid = array();
+		$lines   = preg_split( '/\R/', (string) $input );
+		foreach ( $lines as $index => $line ) {
+			$path = trim( $line );
+			if ( '' === $path ) {
+				continue;
+			}
+			$decoded = $path;
+			for ( $i = 0; $i < 3; $i++ ) {
+				$next = rawurldecode( $decoded );
+				if ( $next === $decoded ) {
+					break;
+				}
+				$decoded = $next;
+			}
+			if ( $index >= 50 || ! preg_match( '#^/[A-Za-z0-9._~!$&()+,;=@/-]*\*?$#', $path ) || false !== strpos( substr( $path, 0, -1 ), '*' ) || ( false !== strpos( $decoded, '*' ) && '*' !== substr( $path, -1 ) ) || '/' === $path || '/*' === $path || false !== strpos( $path, '//' ) || preg_match( '#(^|/)\.\.?(/|$)#', rtrim( $decoded, '*' ) ) ) {
+				$invalid[] = $index + 1;
+				continue;
+			}
+			$paths[] = $path;
+		}
+		return array( 'paths' => array_values( array_unique( $paths ) ), 'invalid' => $invalid );
+	}
+
+	/**
+	 * Prüft, ob ein Pfad frei ist (gleiche Regeln wie im Betrieb, ohne Anfrageparameter).
+	 *
+	 * @param string $path  Anfragepfad.
+	 * @param string $extra Ausnahmen.
+	 * @return bool
+	 */
+	public static function allowed_path( $path, $extra ) {
+		if ( ! is_scalar( $path ) || ! is_scalar( $extra ) ) {
+			return false;
+		}
+		$path = self::normalize( (string) $path );
+		return null !== $path && self::free_path( $path, array(), (string) $extra, false );
+	}
+
+	/**
+	 * Passt der Pfad zu einer der Ausnahmen? Ohne Stern: genau dieser Pfad oder darunter; mit Stern am Ende: Präfix.
+	 * Zu kurze Einträge („/“, „/*“) werden auch zur Laufzeit ignoriert (nie die ganze Website freigeben).
+	 *
+	 * @param string $path  Normalisierter Anfragepfad.
+	 * @param string $extra Ausnahmen (eine je Zeile).
+	 * @return bool
+	 */
+	private static function extra_match( $path, $extra ) {
+		foreach ( preg_split( '/\R/', (string) $extra, -1, PREG_SPLIT_NO_EMPTY ) as $line ) {
+			$line = trim( $line );
+			if ( '' === $line || '/' !== $line[0] ) {
+				continue;
+			}
+			$wild   = '*' === substr( $line, -1 );
+			$prefix = rtrim( $line, '*' );
+			if ( '' === $prefix || '/' === $prefix ) {
+				continue;
+			}
+			if ( $wild ? 0 === strpos( $path, $prefix ) : ( rtrim( $path, '/' ) === rtrim( $prefix, '/' ) || 0 === strpos( $path, rtrim( $prefix, '/' ) . '/' ) ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Pfad normalisieren; null bei „..“-Segmenten.
 	 *
 	 * @param string $path Pfad.
@@ -142,12 +218,6 @@ class Access {
 		if ( $woo && isset( $query['wc-api'] ) ) {
 			return true; // Ältere Gateways melden sich über ?wc-api=… – WooCommerce beendet diese Anfragen selbst; ohne WooCommerce öffnete es sonst jede Seite.
 		}
-		foreach ( preg_split( '/\R/', $extra, -1, PREG_SPLIT_NO_EMPTY ) as $prefix ) {
-			$prefix = trim( $prefix );
-			if ( '' !== $prefix && '/' === $prefix[0] && 0 === strpos( $path, $prefix ) ) {
-				return true;
-			}
-		}
-		return false;
+		return self::extra_match( $path, $extra );
 	}
 }

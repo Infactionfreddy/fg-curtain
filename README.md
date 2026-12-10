@@ -16,7 +16,9 @@ einstellbare Rollen, per geheimem Vorschau-Link oder IP-Liste.
 ## Template-Sprache
 
 `{{feld}}` (immer maskiert) · `{{#feld}}…{{/feld}}` nur wenn gefüllt/an · `{{^feld}}…{{/feld}}` nur wenn leer/aus · `{{asset:pfad}}` Datei im Paket ·
-Systemwerte `{{site_name}} {{site_url}} {{login_url}} {{mode}} {{ende}} {{year}}` · alle Werte zusätzlich als `window.FGC` für JavaScript.
+Systemwerte `{{site_name}} {{site_url}} {{login_url}} {{impressum_url}} {{datenschutz_url}} {{social1_label}} {{social1_url}} {{social2_label}} {{social2_url}} {{mode}} {{ende}} {{year}}` · alle Werte zusätzlich als `window.FGC` für JavaScript.
+
+Impressum, Datenschutz sowie Login- und Social-Links sind optional und werden in den Fußzeilen der mitgelieferten Vorlagen nur bei gesetztem Ziel angezeigt.
 
 ## Für Themes: eigene Shop-Seiten
 

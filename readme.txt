@@ -4,12 +4,17 @@ Tags: maintenance, coming soon, woocommerce, countdown, wartungsmodus
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 
 Wartungsmodus, Coming soon und Shop-Eröffnung als theme-unabhängige Sperrseite aus importierbaren Template-Paketen.
 
 == Changelog ==
+
+= 1.4.0 =
+* Selbsttest der öffentlichen Antwort, Langläufer-Hinweis und Ausschalten über die Admin-Leiste.
+* Rechtliche Links, optionaler Login- und zwei Social-Links in den mitgelieferten Vorlagen.
+* Pfadausnahmen validieren und direkt prüfen; Benutzername im Protokoll.
 
 = 1.3.0 =
 * Umbenannt von FG Curtain zu WP Wartungsmodus (Ordner und Hauptdatei wp-wartungsmodus).

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       WP Wartungsmodus
  * Description:       Wartungsmodus und Coming-soon-Seite mit Vorlagen, Zeitplan und Zugang für ausgewählte Personen.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            infactionfreddy
@@ -33,7 +33,7 @@ if ( defined( 'FGC_VERSION' ) && FGC_DIR !== __DIR__ . '/' ) {
 	return;
 }
 
-define( 'FGC_VERSION', '1.3.0' );
+define( 'FGC_VERSION', '1.4.0' );
 define( 'FGC_FILE', __FILE__ );
 define( 'FGC_DIR', __DIR__ . '/' );
 define( 'FGC_URL', plugin_dir_url( __FILE__ ) );

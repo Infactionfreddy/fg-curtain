@@ -26,7 +26,7 @@
 		{{#kontakt}}<p class="kontakt">Fragen? <a href="mailto:{{kontakt}}">{{kontakt}}</a></p>{{/kontakt}}
 		{{#social}}<nav class="social" aria-label="Soziale Netzwerke">{{#instagram}}<a href="{{instagram}}" rel="noopener">Instagram</a>{{/instagram}}{{#facebook}}<a href="{{facebook}}" rel="noopener">Facebook</a>{{/facebook}}</nav>{{/social}}
 	</main>
-	<footer>© {{year}} {{site_name}} · <a href="{{login_url}}" rel="nofollow">Anmelden</a></footer>
+	<footer>© {{year}} {{site_name}}{{#login_url}} · <a href="{{login_url}}" rel="nofollow">Anmelden</a>{{/login_url}}{{#impressum_url}} · <a href="{{impressum_url}}">Impressum</a>{{/impressum_url}}{{#datenschutz_url}} · <a href="{{datenschutz_url}}">Datenschutz</a>{{/datenschutz_url}}{{#social1_url}} · <a href="{{social1_url}}" rel="noopener noreferrer">{{social1_label}}</a>{{/social1_url}}{{#social2_url}} · <a href="{{social2_url}}" rel="noopener noreferrer">{{social2_label}}</a>{{/social2_url}}</footer>
 	<script src="{{asset:script.js}}" defer></script>
 </body>
 </html>

@@ -35,6 +35,15 @@ class Settings {
 			'preview_token' => '',
 			'ips'           => '',
 			'allow_paths'   => self::WEBHOOKS,
+			'impressum_page' => 0,
+			'impressum_url' => '',
+			'datenschutz_page' => 0,
+			'datenschutz_url' => '',
+			'show_login'    => false,
+			'social1_label' => '',
+			'social1_url'   => '',
+			'social2_label' => '',
+			'social2_url'   => '',
 			'values'        => array(),        // Template-ID => Feldwerte.
 		);
 	}
@@ -81,5 +90,24 @@ class Settings {
 	 */
 	public static function new_token() {
 		return bin2hex( random_bytes( 16 ) );
+	}
+
+	/**
+	 * Nur öffentliche HTTP(S)-URLs zulassen.
+	 *
+	 * @param mixed $url Eingabe.
+	 * @return string
+	 */
+	public static function clean_http_url( $url ) {
+		if ( ! is_scalar( $url ) ) {
+			return '';
+		}
+		$url = trim( (string) $url );
+		if ( '' === $url || ! preg_match( '#^https?://#i', $url ) ) {
+			return '';
+		}
+		$url = esc_url_raw( $url );
+		$parts = parse_url( $url );
+		return $url && is_array( $parts ) && in_array( strtolower( $parts['scheme'] ?? '' ), array( 'http', 'https' ), true ) && ! empty( $parts['host'] ) && ! isset( $parts['user'] ) && ! isset( $parts['pass'] ) ? $url : '';
 	}
 }

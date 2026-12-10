@@ -28,7 +28,7 @@ class Engine {
 		'a'      => array( 'href' => array() ),
 	);
 
-	const SYSTEM = array( 'site_name', 'site_url', 'login_url', 'mode', 'ende', 'year' );
+	const SYSTEM = array( 'site_name', 'site_url', 'login_url', 'impressum_url', 'datenschutz_url', 'social1_label', 'social1_url', 'social2_label', 'social2_url', 'mode', 'ende', 'year' );
 
 	/**
 	 * Eingabe in die gespeicherte Form bringen.
@@ -227,7 +227,7 @@ class Engine {
 		}
 		if ( in_array( $name, self::SYSTEM, true ) ) {
 			$v = (string) ( $system[ $name ] ?? '' );
-			return in_array( $name, array( 'site_url', 'login_url' ), true ) ? esc_url( $v ) : esc_html( $v );
+			return in_array( $name, array( 'site_url', 'login_url', 'impressum_url', 'datenschutz_url', 'social1_url', 'social2_url' ), true ) ? esc_url( $v ) : esc_html( $v );
 		}
 		return '';
 	}

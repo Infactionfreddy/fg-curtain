@@ -59,7 +59,8 @@ class Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
 		add_action( 'admin_init', array( $this, 'preview' ) );
 		add_action( 'admin_init', array( $this, 'redirect_alte_seite' ), 1 );
-		foreach ( array( 'save_status', 'save_content', 'save_access', 'new_token', 'upload', 'export', 'delete' ) as $a ) {
+		add_action( 'admin_notices', array( $this, 'quick_off_notice' ) );
+		foreach ( array( 'save_status', 'save_content', 'save_access', 'new_token', 'upload', 'export', 'delete', 'self_test', 'quick_off', 'check_path' ) as $a ) {
 			add_action( 'admin_post_fgc_' . $a, array( $this, 'handle_' . $a ) );
 		}
 	}
@@ -173,6 +174,11 @@ class Admin {
 		if ( 'shop' === $s['scope'] && ! class_exists( 'WooCommerce' ) ) {
 			echo '<div class="notice notice-warning"><p>Bereich „nur Shop“ ist gewählt, aber WooCommerce ist nicht aktiv – es wird nichts gesperrt.</p></div>';
 		}
+		$started = (int) get_option( 'fgc_mode_started_at', 0 );
+		$hours   = (int) apply_filters( 'wartungsmodus_langlaufend_stunden', 24 );
+		if ( Schedule::long_running( $s, $started, time(), $hours ) ) {
+			printf( '<div class="notice notice-warning"><p>Der Modus läuft seit %d Tagen.</p></div>', esc_html( Schedule::running_days( $started, time() ) ) );
+		}
 	}
 
 	/* ---------------- Tabs ---------------- */
@@ -226,6 +232,11 @@ class Admin {
 		printf( '<div class="fgc-zeile"><label for="fgc-end">Ende</label><div><input type="datetime-local" id="fgc-end" name="end" value="%s"><span class="description">leer = bis zum Abschalten; danach schaltet sich der Wartungsmodus selbst ab (Zeitzone: %s)</span></div></div>', esc_attr( Schedule::ts_to_local( (int) $s['end'] ) ), esc_html( wp_timezone_string() ) );
 		submit_button( 'Speichern' );
 		echo '</div></form>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="fgc-karte">';
+		wp_nonce_field( 'fgc_self_test' );
+		echo '<input type="hidden" name="action" value="fgc_self_test"><h2>Selbsttest</h2><p>Prüft die öffentliche Startseite ohne Anmeldung.</p>';
+		submit_button( 'Jetzt testen', 'secondary', 'submit', false );
+		echo '</form>';
 		echo '<div class="fgc-karte"><h2>Letzte Änderungen</h2>';
 		$this->log_table( 3 );
 		printf( '<p><a href="%s">Gesamtes Protokoll ansehen</a></p></div>', esc_url( $this->url( 'protokoll' ) ) );
@@ -248,7 +259,7 @@ class Admin {
 	 * @param int $n Anzahl.
 	 */
 	private function log_table( $n ) {
-		echo '<table class="widefat striped fgc-log"><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody>';
+		echo '<table class="widefat striped fgc-log"><thead><tr><th>Zeit</th><th>Benutzer</th><th>Was</th></tr></thead><tbody>';
 		foreach ( array_slice( array_reverse( Log::all() ), 0, $n ) as $e ) {
 			printf( '<tr><td>%s</td><td>%s</td><td>%s</td></tr>', esc_html( wp_date( 'd.m.Y H:i', (int) $e['time'] ) ), esc_html( $e['user'] ), esc_html( $e['message'] ) );
 		}
@@ -277,7 +288,15 @@ class Admin {
 			$val = array_key_exists( $key, $values ) ? $values[ $key ] : ( $f['default'] ?? '' );
 			printf( '<tr><th scope="row"><label for="fgc-f-%1$s">%2$s</label></th><td>%3$s</td></tr>', esc_attr( $key ), esc_html( $f['label'] ?? $key ), $this->field( $f, $val ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- field() maskiert.
 		}
-		echo '</table>';
+		echo '</table><div class="fgc-karte"><h2>Rechtliches</h2><p>Pflichtangaben stehen im Shop unter Impressum/Datenschutz; hier nur verlinken.</p>';
+		$this->legal_setting( 'impressum', 'Impressum', $s );
+		$this->legal_setting( 'datenschutz', 'Datenschutz', $s );
+		echo '</div><div class="fgc-karte"><h2>Weitere Links</h2>';
+		printf( '<p><label><input type="checkbox" name="show_login" value="1"%s> Login-Link anzeigen</label></p>', checked( ! empty( $s['show_login'] ), true, false ) );
+		foreach ( array( 1, 2 ) as $number ) {
+			printf( '<div class="fgc-zeile"><label for="fgc-social%d-label">Social-Link %d</label><div><input class="regular-text" id="fgc-social%d-label" name="social%d_label" value="%s" placeholder="Bezeichnung"> <input class="regular-text" type="url" name="social%d_url" value="%s" placeholder="https://…"></div></div>', $number, $number, $number, $number, esc_attr( $s[ 'social' . $number . '_label' ] ), $number, esc_attr( $s[ 'social' . $number . '_url' ] ) );
+		}
+		echo '</div>';
 		submit_button( 'Inhalte speichern' );
 		$src = wp_nonce_url( menu_page_url( self::SLUG, false ) . '&fgc_preview=' . $id, 'fgc_preview' );
 		printf( '</form><div class="fgc-vorschau"><h2>Vorschau</h2><iframe title="Vorschau der Sperrseite" src="%s"></iframe><p><a href="%s" target="_blank" rel="noopener">In neuem Tab öffnen</a></p></div></div>', esc_url( $src ), esc_url( $src ) );
@@ -395,12 +414,92 @@ class Admin {
 		}
 		echo '</fieldset></td></tr>';
 		printf( '<tr><th scope="row"><label for="fgc-ips">IP-Adressen</label></th><td><textarea id="fgc-ips" name="ips" rows="4" class="large-text code">%s</textarea><p class="description">Eine je Zeile, auch Bereiche (203.0.113.0/24, 2001:db8::/32). Deine IP: <code>%s</code></p></td></tr>', esc_textarea( $s['ips'] ), esc_html( isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '' ) );
-		printf( '<tr><th scope="row"><label for="fgc-paths">Immer erreichbare Pfade</label></th><td><textarea id="fgc-paths" name="allow_paths" rows="6" class="large-text code">%s</textarea><p class="description">Pfad-Anfänge, einer je Zeile (Zahlungs-Webhooks stehen schon drin). Login, Admin und Cron sind immer frei.</p></td></tr></table>', esc_textarea( $s['allow_paths'] ) );
+		printf( '<tr><th scope="row"><label for="fgc-paths">Immer erreichbare Pfade</label></th><td><textarea id="fgc-paths" name="allow_paths" rows="6" class="large-text code">%s</textarea><p class="description">Ein Pfad je Zeile, maximal 50 Zeilen. Beispiele: <code>/mein-konto/</code>, <code>/wp-json/wc/store/</code>, <code>/datenschutz/</code>. Optionales * nur am Ende. Ungültige Zeilen werden beim Speichern verworfen. Login, Admin und Cron sind immer frei.</p></td></tr></table>', esc_textarea( $s['allow_paths'] ) );
 		submit_button( 'Speichern' );
-		echo '</form>';
+		echo '</form><div class="fgc-karte"><h2>Pfad prüfen</h2><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		wp_nonce_field( 'fgc_check_path' );
+		echo '<input type="hidden" name="action" value="fgc_check_path">';
+		printf( '<label for="fgc-check-path">Pfad</label> <input id="fgc-check-path" name="path" class="regular-text code" placeholder="/mein-konto/" required> ' );
+		submit_button( 'Prüfen', 'secondary', 'submit', false );
+		$path_result = get_transient( 'fgc_path_result_' . get_current_user_id() );
+		if ( is_string( $path_result ) ) {
+			delete_transient( 'fgc_path_result_' . get_current_user_id() );
+			printf( '<p class="description">Ergebnis: <strong>%s</strong></p>', esc_html( $path_result ) );
+		}
+		echo '</form></div><details class="fgc-karte"><summary>Notausgang</summary><p>In <code>wp-config.php</code> eintragen; zum Kopieren markieren:</p><p><code>define( \'FGC_DISABLE\', true );</code></p><p>Schaltet das Plugin ab, Administratoren sind nie gesperrt. Ist der Live-Shop durch Basic-Auth geschützt, funktionieren Vorschau-Link und IP-Freigabe dort nur mit den Zugangsdaten des Zugangsschutzes.</p></details>';
+	}
+
+	/** Rechtliche Zielseite oder freie URL einstellen. */
+	private function legal_setting( $kind, $label, array $s ) {
+		$pages = get_pages( array( 'sort_column' => 'post_title', 'sort_order' => 'ASC' ) );
+		printf( '<div class="fgc-zeile"><label for="fgc-%1$s-page">%2$s</label><div><select id="fgc-%1$s-page" name="%1$s_page"><option value="0">Keine Seite auswählen</option>', esc_attr( $kind ), esc_html( $label ) );
+		foreach ( $pages as $page ) {
+			printf( '<option value="%d"%s>%s</option>', (int) $page->ID, selected( (int) $s[ $kind . '_page' ], (int) $page->ID, false ), esc_html( $page->post_title ) );
+		}
+		printf( '</select><p><input type="url" class="regular-text" name="%1$s_url" value="%2$s" placeholder="https://…"><span class="description"> Alternative URL (http/https).%3$s</span></p></div></div>', esc_attr( $kind ), esc_attr( $s[ $kind . '_url' ] ), 'datenschutz' === $kind ? ' Ohne eigene Angabe wird die WordPress-Datenschutzseite verwendet.' : '' );
 	}
 
 	/* ---------------- Aktionen ---------------- */
+
+	/** Öffentliche Selbsttest-Anfrage. */
+	public function handle_self_test() {
+		$this->guard( 'fgc_self_test', 'manage_options' );
+		$response = wp_remote_get(
+			home_url( '/' ),
+			array(
+				'headers' => array( 'Cache-Control' => 'no-cache' ),
+				'timeout' => 10,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			$this->back( 'status', 'error', 'Achtung: Selbsttest fehlgeschlagen: ' . sanitize_text_field( $response->get_error_message() ) );
+		}
+		$headers = wp_remote_retrieve_headers( $response );
+		if ( is_object( $headers ) && method_exists( $headers, 'getAll' ) ) {
+			$headers = $headers->getAll();
+		} else {
+			$headers = (array) $headers;
+		}
+		$result = Gate::evaluate_self_test( wp_remote_retrieve_response_code( $response ), $headers, wp_remote_retrieve_body( $response ), Schedule::effective_mode( Settings::all(), time() ) );
+		$this->back( 'status', $result['notice'] ?? ( $result['ok'] ? 'success' : 'warning' ), $result['message'] );
+	}
+
+	/** Wartungsmodus per Admin-Leiste abschalten. */
+	public function handle_quick_off() {
+		$this->guard( 'fgc_quick_off', 'manage_options' );
+		if ( 'off' !== Settings::get( 'mode' ) ) {
+			Gate::instance()->switch_mode( 'off', 'über Admin-Leiste abgeschaltet' );
+		}
+		$key = 'fgc_quick_off_' . get_current_user_id();
+		set_transient( $key, 'Wartungsmodus ausgeschaltet.', 60 );
+		$referer = wp_get_referer();
+		$target  = ( $referer && 0 === strpos( $referer, admin_url() ) ) ? add_query_arg( 'fgc_mode_off', '1', $referer ) : $this->url( 'status' ); // Meldung erscheint nur im Admin.
+		wp_safe_redirect( $target );
+		exit;
+	}
+
+	/** Meldung nach dem Abschalten in der Admin-Leiste anzeigen. */
+	public function quick_off_notice() {
+		if ( empty( $_GET['fgc_mode_off'] ) || ! current_user_can( 'manage_options' ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- reine Hinweis-Weiterleitung.
+			return;
+		}
+		$key = 'fgc_quick_off_' . get_current_user_id();
+		$msg = get_transient( $key );
+		if ( is_string( $msg ) ) {
+			delete_transient( $key );
+			printf( '<div class="notice notice-success is-dismissible"><p>%s</p></div>', esc_html( $msg ) );
+		}
+	}
+
+	/** Pfadausnahme testen. */
+	public function handle_check_path() {
+		$this->guard( 'fgc_check_path', 'manage_options' );
+		$path  = isset( $_POST['path'] ) && is_scalar( $_POST['path'] ) ? sanitize_text_field( wp_unslash( $_POST['path'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$check = Access::clean_allow_paths( $path );
+		$result = count( $check['paths'] ) === 1 && empty( $check['invalid'] ) && false === strpos( $path, '*' ) && Access::allowed_path( $path, Settings::get( 'allow_paths' ) ) ? 'frei' : 'gesperrt';
+		set_transient( 'fgc_path_result_' . get_current_user_id(), $result, 60 );
+		$this->back( 'zugang', 'success', 'Pfadprüfung abgeschlossen: ' . $result . '.' );
+	}
 
 	/** Status speichern. */
 	public function handle_save_status() {
@@ -454,7 +553,22 @@ class Admin {
 		}
 		$values        = (array) Settings::get( 'values' );
 		$values[ $id ] = $out;
-		Settings::update( array( 'values' => $values ) );
+		$changes = array(
+			'values' => $values,
+			'show_login' => isset( $_POST['show_login'] ), // phpcs:ignore WordPress.Security.NonceVerification -- guard() prüft die Nonce.
+			'social1_label' => isset( $_POST['social1_label'] ) && is_scalar( $_POST['social1_label'] ) ? sanitize_text_field( wp_unslash( $_POST['social1_label'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification
+			'social1_url' => Settings::clean_http_url( isset( $_POST['social1_url'] ) ? wp_unslash( $_POST['social1_url'] ) : '' ), // phpcs:ignore WordPress.Security.NonceVerification
+			'social2_label' => isset( $_POST['social2_label'] ) && is_scalar( $_POST['social2_label'] ) ? sanitize_text_field( wp_unslash( $_POST['social2_label'] ) ) : '', // phpcs:ignore WordPress.Security.NonceVerification
+			'social2_url' => Settings::clean_http_url( isset( $_POST['social2_url'] ) ? wp_unslash( $_POST['social2_url'] ) : '' ), // phpcs:ignore WordPress.Security.NonceVerification
+		);
+		foreach ( array( 'impressum', 'datenschutz' ) as $kind ) {
+			$page_id = isset( $_POST[ $kind . '_page' ] ) ? absint( wp_unslash( $_POST[ $kind . '_page' ] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
+			$page    = $page_id ? get_post( $page_id ) : null;
+			$valid_page = $page && 'page' === $page->post_type && 'publish' === $page->post_status;
+			$changes[ $kind . '_page' ] = $valid_page ? $page_id : 0;
+			$changes[ $kind . '_url' ]  = $valid_page ? '' : Settings::clean_http_url( isset( $_POST[ $kind . '_url' ] ) ? wp_unslash( $_POST[ $kind . '_url' ] ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification
+		}
+		Settings::update( $changes );
 		Cache::flush();
 		Log::add( 'content', 'Inhalte von „' . $t['manifest']['name'] . '“ geändert' );
 		$this->back( 'inhalte', 'success', 'Inhalte gespeichert.' );
@@ -464,20 +578,20 @@ class Admin {
 	public function handle_save_access() {
 		$this->guard( 'fgc_save_access', 'manage_options' );
 		// phpcs:disable WordPress.Security.NonceVerification
-		$roles = isset( $_POST['roles'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['roles'] ) ) : array();
+		$raw_roles = isset( $_POST['roles'] ) && is_array( $_POST['roles'] ) ? wp_unslash( $_POST['roles'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification
+		$roles = array_map( static function ( $role ) { return is_scalar( $role ) ? sanitize_key( $role ) : ''; }, $raw_roles );
 		$roles = array_values( array_intersect( $roles, array_keys( wp_roles()->get_names() ) ) );
-		$ips   = isset( $_POST['ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ips'] ) ) : '';
-		$paths = array();
-		foreach ( preg_split( '/\R/', isset( $_POST['allow_paths'] ) ? sanitize_textarea_field( wp_unslash( $_POST['allow_paths'] ) ) : '' ) as $p ) {
-			$p = trim( $p );
-			if ( preg_match( '#^/[A-Za-z0-9_\-./%]*$#', $p ) && '/' !== $p ) {
-				$paths[] = $p; // „/“ allein würde alles freigeben.
-			}
-		}
+		$ips   = isset( $_POST['ips'] ) && is_scalar( $_POST['ips'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ips'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$path_input = isset( $_POST['allow_paths'] ) && is_scalar( $_POST['allow_paths'] ) ? sanitize_textarea_field( wp_unslash( $_POST['allow_paths'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		// phpcs:enable
-		Settings::update( array( 'roles' => $roles, 'ips' => $ips, 'allow_paths' => implode( "\n", array_unique( $paths ) ) ) );
+		$checked = Access::clean_allow_paths( $path_input );
+		Settings::update( array( 'roles' => $roles, 'ips' => $ips, 'allow_paths' => implode( "\n", $checked['paths'] ) ) );
 		Log::add( 'access', 'Zugang geändert' );
-		$this->back( 'zugang', 'success', 'Gespeichert.' );
+		$message = 'Gespeichert.';
+		if ( $checked['invalid'] ) {
+			$message .= ' Ungültige Zeilen verworfen: ' . implode( ', ', array_map( 'intval', $checked['invalid'] ) ) . '.';
+		}
+		$this->back( 'zugang', $checked['invalid'] ? 'warning' : 'success', $message );
 	}
 
 	/** Neuer Vorschau-Schlüssel. */

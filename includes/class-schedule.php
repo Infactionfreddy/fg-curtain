@@ -77,4 +77,30 @@ class Schedule {
 		$end = (int) ( $settings['end'] ?? 0 );
 		return $end > $now ? $end - $now : 3600;
 	}
+
+	/**
+	 * Ist ein offener, aktiver Modus länger als die Schwelle eingeschaltet?
+	 *
+	 * @param array $settings Einstellungen.
+	 * @param int   $started Aktivierungszeit.
+	 * @param int   $now     Aktuelle Zeit.
+	 * @param int   $hours   Schwelle in Stunden.
+	 * @return bool
+	 */
+	public static function long_running( array $settings, $started, $now, $hours = 24 ) {
+		$mode = (string) ( $settings['mode'] ?? 'off' );
+		$start = (int) ( $settings['start'] ?? 0 );
+		return in_array( $mode, self::MODES, true ) && ( ! $start || (int) $now >= $start ) && empty( $settings['end'] ) && (int) $started > 0 && ( (int) $now - (int) $started ) > max( 0, (int) $hours ) * HOUR_IN_SECONDS;
+	}
+
+	/**
+	 * Anzahl voller Tage seit Aktivierung.
+	 *
+	 * @param int $started Aktivierungszeit.
+	 * @param int $now     Aktuelle Zeit.
+	 * @return int
+	 */
+	public static function running_days( $started, $now ) {
+		return max( 1, (int) floor( max( 0, (int) $now - (int) $started ) / DAY_IN_SECONDS ) );
+	}
 }

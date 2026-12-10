@@ -27,3 +27,4 @@ if ( is_dir( $dir ) && 0 === strpos( realpath( $dir ), realpath( $uploads['based
 	}
 	rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 }
+delete_option( 'fgc_mode_started_at' );

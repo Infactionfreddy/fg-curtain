@@ -9,7 +9,7 @@
  * Author URI:        https://github.com/Infactionfreddy
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       fg-curtain
+ * Text Domain:       wp-wartungsmodus
  * Update URI:        https://github.com/Infactionfreddy/wp-wartungsmodus
  *
  * @package FGCurtain
